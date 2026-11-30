@@ -11,7 +11,7 @@ import { FEEDBACK } from "../onboarding/Onboarding.jsx";
 
 // Live, spoken session with the chosen teacher.
 // phase: "greeting" | "idle" | "listening" | "thinking" | "speaking"
-export default function TutorSession({ profile, setProfile, teacherId, lesson, opener, onClose, onMinutes, onQuestion }) {
+export default function TutorSession({ profile, setProfile, teacherId, lesson, opener, onClose, onQuestion }) {
   const t = getTeacher(teacherId || profile.teacher);
   const { mouth, talking } = useMouth();
   const { muted } = useSpeaking();
@@ -42,7 +42,6 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
   phaseRef.current = phase;
   const handsFreeRef = useRef(handsFree);
   handsFreeRef.current = handsFree;
-  const startedAt = useRef(Date.now());
 
   // speaker events -> captions + phase
   useEffect(() => {
@@ -58,8 +57,6 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
       off();
       speaker.cancel();
       listener.current?.abort();
-      const mins = (Date.now() - startedAt.current) / 60000;
-      onMinutes?.(Math.min(30, mins), Math.round(mins * 10));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -261,7 +258,7 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
               transition={bouncy}
             >
               <span className="dock__square" /> Stop
-              {hint && <span className="coach">Tap to stop me anytime</span>}
+              {hint && <span className="coachmark">Tap to stop me anytime</span>}
             </motion.button>
           )}
         </AnimatePresence>

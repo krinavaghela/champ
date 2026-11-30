@@ -105,6 +105,7 @@ export default function Home(props) {
 /* ---------------------------------------------------------------- Home dashboard */
 
 function Dashboard({ state, setProfile, onLesson, onAsk, t, setTab }) {
+  const allDone = LESSONS.every((l) => state.progress.lessonsDone.includes(l.id));
   const { profile, progress } = state;
   const [quip, setQuip] = useState(0);
   const [wave, setWave] = useState(true);
@@ -237,11 +238,11 @@ function Dashboard({ state, setProfile, onLesson, onAsk, t, setTab }) {
       )}
 
       <div className="cta-row">
-        <Button className="cta-main" onClick={() => onLesson(next.id)}>
+        <Button className="cta-main" onClick={() => onLesson(allDone ? LESSONS[0].id : next.id)}>
           <span className="cta-main__play">▶</span>
           <span>
-            <small>{doneCount ? "Continue learning" : "Start learning"} · {next.mins} min</small>
-            {next.title}
+            <small>{allDone ? "Course complete 🎉 · replay a favourite" : `${doneCount ? "Continue learning" : "Start learning"} · ${next.mins} min`}</small>
+            {allDone ? LESSONS[0].title : next.title}
           </span>
         </Button>
         <motion.button className="mic-fab" onClick={() => onAsk()} whileTap={{ scale: 0.88 }} transition={bouncy} aria-label={`Ask ${t.short} a question`}>

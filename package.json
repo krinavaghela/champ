@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node server.js --dev",
     "build": "vite build",
-    "start": "node server.js"
+    "start": "node server.js",
+    "build:pages": "VITE_STATIC=1 vite build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",

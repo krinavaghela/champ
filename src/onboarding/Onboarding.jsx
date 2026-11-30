@@ -143,7 +143,7 @@ function Welcome({ onNext, onSkip }) {
       <Footer>
         <Button onClick={onNext}>Get started</Button>
         <Button variant="ghost" onClick={onSkip}>
-          I already have an account
+          Skip the intro
         </Button>
         <p className="disclaimer">Teachers are cartoon AI characters inspired by real people. They are not the real people.</p>
       </Footer>

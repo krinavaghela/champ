@@ -37,6 +37,7 @@ export default function FogLesson({ profile, lessonId, onClose, onComplete, onEx
   const [trail, setTrail] = useState([4.0]);
   const [lifted, setLifted] = useState(false);
   const [atLake, setAtLake] = useState(false);
+  const [deepest, setDeepest] = useState(false); // reached the true lowest valley, not the little lake
   const [done, setDone] = useState(false);
   const [fire, setFire] = useState(0);
   const [hits, setHits] = useState({ up: 0, over: 0, down: 0 });
@@ -99,7 +100,12 @@ export default function FogLesson({ profile, lessonId, onClose, onComplete, onEx
     setHits((h) => ({ ...h, down: h.down + 1 }));
     if (Math.abs(df(nx)) < 0.12 && Math.abs(nx) > 1.5) {
       setAtLake(true);
-      say("We've reached a little mountain lake. The ground is flat here. But tell me: is this the lowest point on the whole mountain?", "thinking");
+      if (nx < 0) {
+        setDeepest(true);
+        say("We've reached a lake, and the ground is flat all around. Is this the lowest point on the whole mountain? Lift the fog and see.", "thinking");
+      } else {
+        say("We've reached a little mountain lake. The ground is flat here. But tell me: is this the lowest point on the whole mountain?", "thinking");
+      }
       return;
     }
     if (Math.sign(df(nx)) !== Math.sign(g)) {
@@ -113,7 +119,9 @@ export default function FogLesson({ profile, lessonId, onClose, onComplete, onEx
   const lift = () => {
     setLifted(true);
     say(
-      "Surprise! There's a deeper valley we couldn't see. A machine learns exactly like this: the mountain is its error, and every step downhill makes it a little less wrong.",
+      deepest
+        ? "You found the deepest valley on the whole mountain! But notice: from inside the fog, you couldn't be sure. A machine learns exactly like this: the mountain is its error, and every step downhill makes it a little less wrong."
+        : "Surprise! There's a deeper valley we couldn't see. A machine learns exactly like this: the mountain is its error, and every step downhill makes it a little less wrong.",
       "happy"
     );
     setTimeout(() => setDone(true), 1200);
@@ -184,7 +192,7 @@ export default function FogLesson({ profile, lessonId, onClose, onComplete, onEx
             </radialGradient>
             <mask id="fogmask">
               <rect width={W} height={H} fill="#fff" />
-              <motion.circle r="70" fill="url(#hole)" animate={{ cx, cy: cy - 10 }} transition={{ type: "spring", stiffness: 120, damping: 16 }} />
+              <motion.circle r="70" fill="url(#hole)" cx={cx} cy={cy - 10} initial={false} animate={{ cx, cy: cy - 10 }} transition={{ type: "spring", stiffness: 120, damping: 16 }} />
             </mask>
           </defs>
           <rect width={W} height={H} fill="url(#sky)" />
@@ -226,7 +234,7 @@ export default function FogLesson({ profile, lessonId, onClose, onComplete, onEx
           </motion.g>
           <motion.g animate={{ x: cx - 22, y: cy - 58 }} initial={false} transition={{ type: "spring", stiffness: 140, damping: 13 }}>
             <foreignObject width="44" height="58">
-              <Character teacher={t.id} size={44} mood={mood === "happy" ? "happy" : "idle"} />
+              <Character teacher={t.id} size={44} mood={mood === "happy" ? "happy" : "idle"} drawn />
             </foreignObject>
           </motion.g>
         </svg>

@@ -1,3 +1,4 @@
+import { HAS_SERVER } from "./env.js";
 import { TEACHERS } from "./teachers.js";
 
 // ---------- Speaking (text-to-speech with a mouth level for lip-sync) ----------
@@ -78,7 +79,7 @@ export class Speaker {
     this._urls = new Set();
     this._abort = null;
     this._ready =
-      typeof window !== "undefined"
+      typeof window !== "undefined" && HAS_SERVER
         ? fetch("/api/tts/status")
             .then((r) => r.json())
             .then((j) => (this.engine = j.enabled ? "elevenlabs" : "browser"))

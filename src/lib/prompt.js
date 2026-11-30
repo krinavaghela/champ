@@ -26,12 +26,4 @@ Learner: ${profile?.name || "the learner"}. Level: ${profile?.level || "beginner
 Current lesson: ${lesson || "Gradient descent: how a machine learns by walking downhill on a foggy hill of error."}`;
 }
 
-// Offline replies so the app is fully usable without an API key.
-export const DEMO = [
-  "What a wonderful question. Before I answer, tell me: if you were standing on a foggy hill and could only feel the ground under your feet, how would you decide which way is down?",
-  "Good, you are thinking like a scientist. Now, if every step you take is very, very long, what do you think might happen near the bottom of the valley?",
-  "Exactly the right instinct. Take your time. Can you say, in your own words, why we step in the opposite direction of the slope?",
-  "Hmm, let us make the step smaller. Imagine the ground tilts up to your right. Which way would you walk to go down?",
-  "Very nice. You just described gradient descent, which is how a machine learns. What do you think the hill stands for, when a computer is learning?",
-];
 

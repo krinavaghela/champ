@@ -9,7 +9,7 @@ import TutorSession from "./screens/TutorSession.jsx";
 import FogLesson from "./screens/FogLesson.jsx";
 import StoryLesson from "./screens/StoryLesson.jsx";
 import { BadgeModal } from "./screens/Badges.jsx";
-import { useAppState } from "./lib/store.js";
+import { useAppState, dayKey } from "./lib/store.js";
 import { qualified } from "./lib/badges.js";
 import { getTeacher } from "./lib/teachers.js";
 import { categoriesOf } from "./lib/people.js";
@@ -19,13 +19,12 @@ import { shot } from "./lib/shot.js";
 
 export default function App() {
   const app = useAppState();
-  const { state, update, setProfile, addMinutes, recordQuestion, markHallSeen, reset, addJournal, completeLesson } = app;
+  const { state, saveError, update, setProfile, setParent, addMinutes, recordQuestion, markHallSeen, reset, addJournal, completeLesson } = app;
   const [overlay, setOverlay] = useState(() =>
     shot("lesson") ? { type: "lesson", id: shot("lesson") } : shot("ask") ? { type: "ask" } : null
   ); // {type:"ask"|"lesson", ...}
   const [newBadges, setNewBadges] = useState([]);
   const [toast, setToast] = useState(null);
-  const [extraMin, setExtraMin] = useState(0); // grown-up granted extra screen time today
   const notify = useCallback((t) => setToast({ id: Date.now(), ...t }), []);
   const clearToast = useCallback(() => setToast(null), []);
   const explainCounted = useRef(false);
@@ -63,8 +62,33 @@ export default function App() {
   const lesson = overlay?.type === "lesson" ? LESSONS.find((l) => l.id === overlay.id) : null;
   const lessonIdx = lesson ? LESSONS.indexOf(lesson) : -1;
   const doneCount = progress.lessonsDone.filter((id) => LESSONS.some((l) => l.id === id)).length;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayKey();
+  // Extra time a grown-up unlocked today (saved, so a reload doesn't take it away).
+  const extraMin = parent.extra?.day === today ? parent.extra.min : 0;
   const timeUp = state.onboarded && parent.limitMin > 0 && progress.minutesToday >= parent.limitMin + extraMin;
+
+  // Learning time is counted live, one minute at a time, while a lesson or live session is open
+  // and the app is on screen. Closing the tab never loses minutes, and the screen-time limit applies mid-lesson.
+  const learning = !!overlay;
+  const learnedSec = useRef(0); // carries part-minutes across lessons, so short sessions still add up
+  useEffect(() => {
+    if (!learning) return;
+    const id = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      learnedSec.current += 10;
+      if (learnedSec.current >= 60) {
+        learnedSec.current -= 60;
+        addMinutes(1, 5);
+      }
+    }, 10000);
+    return () => clearInterval(id);
+  }, [learning, addMinutes]);
+  useEffect(() => {
+    if (timeUp && overlay) {
+      speaker.cancel();
+      setOverlay(null);
+    }
+  }, [timeUp, overlay]);
 
   const fontScale = { normal: 1, large: 1.12, xl: 1.25 }[settings.textSize] || 1;
 
@@ -102,10 +126,7 @@ export default function App() {
                 profile={state.profile}
                 lessonId={lesson.id}
                 onClose={() => setOverlay(null)}
-                onComplete={(l) => {
-                  completeLesson({ id: l.id, concepts: l.concepts || ["gradient descent", "loss"] });
-                  addMinutes(l.mins || 6, 50);
-                }}
+                onComplete={(l) => completeLesson({ id: l.id, concepts: l.concepts || ["gradient descent", "loss"] })}
                 onExplain={() => {
                   explainCounted.current = false;
                   setOverlay({
@@ -130,7 +151,7 @@ export default function App() {
                 onFinish={completeLesson}
                 addJournal={addJournal}
                 recordQuestion={recordQuestion}
-                onMinutes={(m, xp) => addMinutes(m, xp)}
+                setProfile={setProfile}
               />
             )}
             {overlay?.type === "ask" && (
@@ -142,16 +163,20 @@ export default function App() {
                 lesson={overlay.lesson}
                 opener={overlay.opener}
                 onClose={() => setOverlay(null)}
-                onMinutes={(m, xp) => addMinutes(m, xp)}
                 onQuestion={({ text, voice, teacher }) => {
                   const explain = overlay.kind === "explain" && !explainCounted.current;
                   if (explain) explainCounted.current = true;
                   recordQuestion({ text, voice, teacher, explain });
                   addJournal({ type: "question", teacher, text });
-                  // Daily challenge: +20 XP once per day.
-                  if (overlay.kind === "challenge" && state.progress.challengeDay !== today) {
-                    update((s) => ({ ...s, progress: { ...s.progress, challengeDay: today, xp: s.progress.xp + 20 } }));
-                    notify({ text: "Daily challenge done! +20 XP 🎯" });
+                  // Daily challenge: +20 XP once per day. Checked inside the update, so repeat answers never pay twice.
+                  if (overlay.kind === "challenge") {
+                    let paid = false;
+                    update((s) => {
+                      if (s.progress.challengeDay === dayKey()) return s;
+                      paid = true;
+                      return { ...s, progress: { ...s.progress, challengeDay: dayKey(), xp: s.progress.xp + 20 } };
+                    });
+                    setTimeout(() => paid && notify({ text: "Daily challenge done! +20 XP 🎯" }), 0);
                   }
                 }}
               />
@@ -164,7 +189,12 @@ export default function App() {
             )}
           </AnimatePresence>
 
-          <AnimatePresence>{timeUp && !overlay && <BreakScreen teacher={state.profile.teacher} name={state.profile.name} onMore={() => setExtraMin((m) => m + 15)} />}</AnimatePresence>
+          <AnimatePresence>{timeUp && <BreakScreen teacher={state.profile.teacher} name={state.profile.name} onMore={() => setParent({ extra: { day: today, min: extraMin + 15 } })} />}</AnimatePresence>
+          {saveError && (
+            <div className="save-error" role="alert">
+              Champ's storage on this device is full, so new progress can't be saved. Delete a few drawings in Journal to free space.
+            </div>
+          )}
 
           {/* Lessons and live sessions have their own Stop controls, so the floating dock steps aside there. */}
           <VoiceDock hidden={!!overlay || !state.onboarded} />
@@ -179,6 +209,8 @@ export default function App() {
 function BreakScreen({ teacher, name, onMore }) {
   const [gate, setGate] = useState(false);
   const [val, setVal] = useState("");
+  const newQ = () => ({ a: 6 + Math.floor(Math.random() * 7), b: 6 + Math.floor(Math.random() * 7) });
+  const [q, setQ] = useState(newQ);
   const t = getTeacher(teacher);
   useEffect(() => {
     speaker.teacher = t.id;
@@ -198,11 +230,12 @@ function BreakScreen({ teacher, name, onMore }) {
           className="gate gate--inline"
           onSubmit={(e) => {
             e.preventDefault();
-            if (val.trim() === "56") onMore();
+            if (Number(val) === q.a * q.b) onMore();
+            else setQ(newQ());
             setVal("");
           }}
         >
-          <p>What is 7 × 8?</p>
+          <p>Grown-ups: what is {q.a} × {q.b}?</p>
           <input inputMode="numeric" value={val} onChange={(e) => setVal(e.target.value.replace(/\D/g, ""))} aria-label="Answer" autoFocus />
           <Button type="submit" disabled={!val}>
             Unlock 15 minutes

@@ -9,6 +9,7 @@ import { speaker } from "../lib/voice.js";
 import { progressStats } from "./Rewards.jsx";
 import { LESSONS } from "../lib/course.js";
 import { shot } from "../lib/shot.js";
+import { dayKey } from "../lib/store.js";
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐯", "🐸", "🐙", "🦉", "🐬", "🦄", "🐨", "🐵", "🤖"];
 const AGES = ["6–8", "9–11", "12–14", "15–17", "18+"];
@@ -21,7 +22,6 @@ export default function Profile({ state, setProfile, setSettings, setParent, onR
   const { profile, settings } = state;
   const [parent, setParentOpen] = useState(!!shot("parent"));
   const root = useDeviceRoot();
-  const [askReset, setAskReset] = useState(false);
   const teachers = TEACHER_LIST.some((x) => x.id === t.id) ? TEACHER_LIST : [...TEACHER_LIST.slice(0, 5), t];
 
   return (
@@ -135,22 +135,7 @@ export default function Profile({ state, setProfile, setSettings, setParent, onR
         <span className="parent-entry__go">🔒 ›</span>
       </motion.button>
 
-      <Button variant="ghost" onClick={() => setAskReset(true)}>
-        Restart onboarding
-      </Button>
-      <Confirm
-        open={askReset}
-        title="Start over?"
-        body="This erases your progress, streak, XP, journal and badges, and takes you back to the first screen. It can't be undone."
-        confirm="Erase and restart"
-        cancel="Keep my progress"
-        danger
-        onCancel={() => setAskReset(false)}
-        onConfirm={() => {
-          setAskReset(false);
-          onReset();
-        }}
-      />
+      <p className="disclaimer">To restart Champ or erase progress, open the grown-ups area above.</p>
 
       {root && createPortal(
         <AnimatePresence>{parent && <ParentArea state={state} setParent={setParent} onReset={onReset} onClose={() => setParentOpen(false)} />}</AnimatePresence>,
@@ -253,7 +238,7 @@ function ParentDashboard({ state, setParent, onReset, onClose }) {
   const [erase, setErase] = useState(false);
   const days = [...Array(7)].map((_, k) => {
     const d = new Date(Date.now() - (6 - k) * 86400000);
-    const key = d.toISOString().slice(0, 10);
+    const key = dayKey(d);
     return { label: d.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2), mins: Math.round(progress.log?.[key] || 0) };
   });
   const max = Math.max(10, ...days.map((d) => d.mins));
@@ -341,7 +326,7 @@ function ParentDashboard({ state, setParent, onReset, onClose }) {
           <b>Privacy</b>
         </div>
         <p className="field__hint">
-          Progress, journal and drawings are stored only on this device. Questions are sent to the AI teacher to get an answer, and spoken lines are sent to the voice service, only when those keys are switched on.
+          Champ has no accounts and no ads, and it never asks for an email. Progress, journal and drawings are stored only in this browser on this device. On the website, nothing your child types leaves the device: teachers answer with built-in practice replies and speak with the device's own voice. If you run Champ on your own computer with AI and voice keys switched on, questions are sent to the AI teacher and spoken lines to the voice service.
         </p>
         <Button variant="soft" className="btn--danger-soft" onClick={() => setErase(true)}>
           Erase all data on this device

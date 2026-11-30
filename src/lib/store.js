@@ -75,22 +75,55 @@ function load() {
   }
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+// Local calendar day (not UTC), so "today" changes at the learner's own midnight.
+export const dayKey = (d = new Date()) => {
+  const z = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+};
+const today = () => dayKey();
+const yesterday = () => dayKey(new Date(Date.now() - 86400000));
+// Monday of this week, so the week strip on Home starts fresh every Monday.
+const weekOf = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return dayKey(d);
+};
+
+// New day: reset today's minutes. Missed a whole day: the streak starts again. New week: clear the week strip.
+function rollover(s) {
+  const p = s.progress;
+  const t = today();
+  let next = p;
+  if (p.day !== t) next = { ...next, day: t, minutesToday: 0 };
+  if (p.streak > 0 && p.lastGoalDay && p.lastGoalDay !== t && p.lastGoalDay !== yesterday()) next = { ...next, streak: 0 };
+  if (p.weekOf !== weekOf()) next = { ...next, weekOf: weekOf(), week: [false, false, false, false, false, false, false] };
+  return next === p ? s : { ...s, progress: next };
+}
 const addUnique = (arr, items) => [...new Set([...arr, ...items])];
 
 export function useAppState() {
-  const [state, setState] = useState(() => {
-    const s = load();
-    if (s.progress.day !== today()) {
-      return { ...s, progress: { ...s.progress, day: today(), minutesToday: 0 } };
-    }
-    return s;
-  });
+  const [state, setState] = useState(() => rollover(load()));
+  const [saveError, setSaveError] = useState(false);
+
+  // A tab left open past midnight still rolls over to the new day.
+  useEffect(() => {
+    const check = () => setState((s) => rollover(s));
+    const id = setInterval(check, 60000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
 
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {}
+      setSaveError(false);
+    } catch {
+      // Storage is full (usually too many drawings). Tell the learner instead of silently losing progress.
+      setSaveError(true);
+    }
   }, [state]);
 
   const update = useCallback((fn) => setState((s) => (typeof fn === "function" ? fn(s) : { ...s, ...fn })), []);
@@ -104,7 +137,8 @@ export function useAppState() {
         const p = s.progress;
         const before = p.minutesToday;
         const after = before + mins;
-        const hitGoal = before < s.profile.minutes && after >= s.profile.minutes;
+        // The daily goal counts once per day, even if the goal is changed afterwards.
+        const hitGoal = p.lastGoalDay !== today() && before < s.profile.minutes && after >= s.profile.minutes;
         const week = [...p.week];
         const dow = (new Date().getDay() + 6) % 7;
         if (hitGoal) week[dow] = true;
@@ -114,7 +148,8 @@ export function useAppState() {
             ...p,
             minutesToday: after,
             xp: p.xp + xp,
-            streak: hitGoal ? p.streak + 1 : p.streak,
+            streak: hitGoal ? (p.lastGoalDay === yesterday() ? p.streak + 1 : 1) : p.streak,
+            lastGoalDay: hitGoal ? today() : p.lastGoalDay,
             week,
             log: { ...p.log, [today()]: (p.log?.[today()] || 0) + mins },
           },
@@ -157,12 +192,14 @@ export function useAppState() {
   const removeJournal = useCallback((id) => setState((s) => ({ ...s, journal: s.journal.filter((e) => e.id !== id) })), []);
   const setSettings = useCallback((patch) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })), []);
   const setParent = useCallback((patch) => setState((s) => ({ ...s, parent: { ...s.parent, ...patch } })), []);
-  // Called when a story lesson ends.
+  // Called when a story lesson ends. Replaying a finished lesson is welcome, but it does not
+  // add XP, quiz results or "lessons today" again (so badges and the parent dashboard stay honest).
   const completeLesson = useCallback(
-    ({ id, concepts = [], right = 0, total = 0, missed = [] }) =>
+    ({ id, concepts = [], right = 0, total = 0, missed = [], xp = 50 }) =>
       setState((s) => {
         const p = s.progress;
         const d = today();
+        if (p.lessonsDone.includes(id)) return s;
         return {
           ...s,
           progress: {
@@ -171,11 +208,12 @@ export function useAppState() {
             lessonsByDay: { ...p.lessonsByDay, [d]: (p.lessonsByDay?.[d] || 0) + 1 },
             quiz: { right: p.quiz.right + right, total: p.quiz.total + total, missed: [...missed, ...p.quiz.missed].slice(0, 30) },
             concepts: [...new Set([...p.concepts, ...concepts])],
+            xp: p.xp + xp,
           },
         };
       }),
     []
   );
 
-  return { state, update, setProfile, addMinutes, recordQuestion, markHallSeen, reset, addJournal, removeJournal, setSettings, setParent, completeLesson };
+  return { state, saveError, update, setProfile, addMinutes, recordQuestion, markHallSeen, reset, addJournal, removeJournal, setSettings, setParent, completeLesson };
 }

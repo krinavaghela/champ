@@ -7,7 +7,8 @@ export const RENDERED = new Set(["einstein", "curie", "turing", "tesla", "davinc
 export const renderUrl = (id, kind = "wave") => `${import.meta.env.BASE_URL}teachers/${id}-${kind}.webp`;
 
 export default function Character(props) {
-  return RENDERED.has(props.teacher || "einstein") ? <Render3D {...props} /> : <DrawnCharacter {...props} />;
+  // `drawn` forces the SVG version (tiny figures inside a scene, where a picture with its own background looks wrong).
+  return RENDERED.has(props.teacher || "einstein") && !props.drawn ? <Render3D {...props} /> : <DrawnCharacter {...props} />;
 }
 
 function Render3D({ teacher = "einstein", mood = "idle", mouth = 0, nodding = false, size = 220, crop, className = "", style }) {

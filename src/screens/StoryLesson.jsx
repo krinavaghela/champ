@@ -12,7 +12,7 @@ import { shot } from "../lib/shot.js";
 
 // The Learning Journey for one story lesson:
 // intro → story (with a "think first" prediction halfway) → knowledge check → explain it back → Tale gets a new part.
-export default function StoryLesson({ lesson, next, profile, partsDone, total, onClose, onFinish, onNext, addJournal, recordQuestion, onMinutes }) {
+export default function StoryLesson({ lesson, next, profile, setProfile, partsDone, total, onClose, onFinish, onNext, addJournal, recordQuestion }) {
   const t = getTeacher(lesson.teacher);
   const steps = useMemo(() => {
     const beats = lesson.beats || [];
@@ -33,7 +33,6 @@ export default function StoryLesson({ lesson, next, profile, partsDone, total, o
   const [explainText, setExplainText] = useState("");
   const [tutor, setTutor] = useState(null);
   const [leave, setLeave] = useState(false);
-  const started = useRef(Date.now());
   const finished = useRef(false);
   const step = steps[i];
   const { mouth, talking } = useMouth();
@@ -60,8 +59,8 @@ export default function StoryLesson({ lesson, next, profile, partsDone, total, o
     const right = checks.filter((_, k) => answers[k]?.first).length;
     const missed = checks.filter((_, k) => answers[k] && !answers[k].first).map((q) => q.q);
     onFinish({ id: lesson.id, concepts: lesson.concepts || [], right, total: checks.length, missed });
-    onMinutes(Math.max(1, Math.round((Date.now() - started.current) / 60000)), 50);
-    setTimeout(() => speaker.say(`Wonderful! Tale just got ${lesson.taleGets}!`), 600);
+    const cheer = setTimeout(() => speaker.say(`Wonderful! Tale just got ${lesson.taleGets}!`), 600);
+    return () => clearTimeout(cheer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step.type]);
 
@@ -75,7 +74,7 @@ export default function StoryLesson({ lesson, next, profile, partsDone, total, o
       lesson:
         kind === "explain"
           ? `${lesson.topic}. The learner just finished the story lesson "${lesson.title}" and is explaining it back in their own words. Give feedback against this answer key: ${lesson.explain.key}`
-          : `${lesson.topic}, in the story lesson "${lesson.title}". The learner is stuck on this question: "${step.q?.q}". Give a small hint, never the answer.`,
+          : `${lesson.topic}, in the story lesson "${lesson.title}". The learner is stuck on this question: "${step.q?.q}". Give a small hint, never the answer.${step.q?.hint ? ` Hint you may give: "${step.q.hint}"` : ""}`,
       opener:
         kind === "explain"
           ? `${lesson.explain.prompt} Take your time. I'm listening.`
@@ -267,7 +266,7 @@ export default function StoryLesson({ lesson, next, profile, partsDone, total, o
             lesson={tutor.lesson}
             opener={tutor.opener}
             onClose={() => setTutor(null)}
-            onMinutes={() => {}}
+            setProfile={setProfile}
             onQuestion={({ text, voice, teacher }) => {
               recordQuestion({ text, voice, teacher, explain: tutor.kind === "explain" });
               addJournal({ type: "question", lessonId: lesson.id, teacher, text });

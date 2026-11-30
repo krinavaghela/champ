@@ -1,10 +1,12 @@
-import { DEMO, systemPrompt } from "./prompt.js";
+import { systemPrompt } from "./prompt.js";
+import { practiceReply } from "./practice.js";
+import { HAS_SERVER } from "./env.js";
 
 // Where the teacher's answers come from, best first:
 //  1. the local Champ server (Claude API key on your computer), streamed;
 //  2. Claude inside the published claude.ai page (the viewer's own Claude, no key needed);
 //  3. a few built-in practice replies, so the app always works.
-let serverOk = null;
+let serverOk = HAS_SERVER ? null : false; // the public website has no server: skip straight past it
 let samplePromise = null;
 const getSample = () => {
   if (typeof window === "undefined" || !window.claude?.use) return Promise.resolve(null);
@@ -50,8 +52,7 @@ export async function askTeacher({ messages, teacher, profile, lesson, onMode, o
   }
 
   onMode("demo");
-  const turn = messages.filter((m) => m.role === "user").length - 1;
-  for (const word of DEMO[Math.max(0, turn) % DEMO.length].split(/(?<= )/)) {
+  for (const word of practiceReply({ messages, lesson }).split(/(?<= )/)) {
     onDelta(word);
     await new Promise((r) => setTimeout(r, 35));
   }

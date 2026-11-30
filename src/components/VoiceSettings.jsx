@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "./ui.jsx";
 import { useSpeaking } from "./VoiceDock.jsx";
 import { speaker } from "../lib/voice.js";
+import { HAS_SERVER } from "../lib/env.js";
 
 // "Voice & AI" card on the Me tab: sound on/off, which voice engine is active,
 // and a place to paste API keys so nobody has to touch the terminal.
@@ -11,6 +12,7 @@ export default function VoiceSettings({ teacher }) {
   const [status, setStatus] = useState(null);
 
   useEffect(() => {
+    if (!HAS_SERVER) return setStatus({ offline: true });
     fetch("/api/tts/status")
       .then((r) => r.json())
       .then(setStatus)

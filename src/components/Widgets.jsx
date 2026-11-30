@@ -22,11 +22,11 @@ function Neuron() {
   const fire = sum >= th;
   return (
     <div className="wdg">
-      <div className="wdg__title">🧪 Try it: the Tiny Voter decides "Go to the park?"</div>
+      <div className="wdg__title">🧪 Try it: the Tiny Voter decides "Go outside?"</div>
       <div className="neuron">
         <div className="neuron__ins">
           <Toggle on={!!x1} onClick={() => setX1(x1 ? 0 : 1)} label="☀️ Sunny" />
-          <Toggle on={!!x2} onClick={() => setX2(x2 ? 0 : 1)} label="📚 Homework done" />
+          <Toggle on={!!x2} onClick={() => setX2(x2 ? 0 : 1)} label="🌡️ Warm" />
         </div>
         <svg viewBox="0 0 120 90" className="neuron__wires" aria-hidden>
           <path d="M0 22 C50 22 60 45 92 45" stroke={x1 ? "#FF8A3D" : "#ddd2c4"} strokeWidth={2 + Math.abs(w1) * 2} fill="none" />
@@ -38,7 +38,7 @@ function Neuron() {
         </motion.div>
       </div>
       <Slider label="How much sun matters" value={w1} min={-2} max={2} step={0.5} onChange={setW1} />
-      <Slider label="How much homework matters" value={w2} min={-2} max={2} step={0.5} onChange={setW2} />
+      <Slider label="How much warmth matters" value={w2} min={-2} max={2} step={0.5} onChange={setW2} />
       <Slider label="Bar to decide 'go'" value={th} min={0} max={3} step={0.5} onChange={setTh} />
       <p className="wdg__note">
         Sum = {x1}×{w1} + {x2}×{w2} = <b>{sum.toFixed(1)}</b> {fire ? "≥" : "<"} bar {th}. Change the weights until the voter only says GO when both are true.

@@ -281,11 +281,11 @@ function DrawSheet({ lined, onClose, onSave }) {
     // Downscale to keep the journal small enough for on-device storage.
     const c = canvas.current;
     const out = document.createElement("canvas");
-    const scale = 600 / c.width;
-    out.width = 600;
+    const scale = 480 / c.width;
+    out.width = 480;
     out.height = c.height * scale;
     out.getContext("2d").drawImage(c, 0, 0, out.width, out.height);
-    onSave({ title: title.trim() || (lined ? "Handwritten note" : "My drawing"), image: out.toDataURL("image/jpeg", 0.8) });
+    onSave({ title: title.trim() || (lined ? "Handwritten note" : "My drawing"), image: out.toDataURL("image/jpeg", 0.72) });
   };
 
   return (
