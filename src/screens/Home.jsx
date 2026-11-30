@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import Character from "../components/Character.jsx";
+import Character, { RENDERED, renderUrl } from "../components/Character.jsx";
 import Badge from "../components/Badge.jsx";
 import Tale from "../components/Tale.jsx";
 import { LogoMark } from "../components/Logo.jsx";
@@ -43,7 +43,7 @@ export default function Home(props) {
   const [tab, setTab] = useState(shot("tab") || "home");
 
   return (
-    <div className="home" style={{ "--accent": t.color, "--accent-deep": t.deep, "--accent-soft": t.soft }}>
+    <div className="home" style={{ "--tc": t.color, "--ts": t.soft }}>
       <div className="home__scroll">
         <header className="home__top">
           <div>
@@ -159,31 +159,82 @@ function Dashboard({ state, setProfile, onLesson, onAsk, t, setTab }) {
   return (
     <>
       <Confetti fire={fire} />
-      <section className="hero">
-        <div className="hero__bg" />
-        <AnimatePresence mode="wait">
-          <Bubble key={quip + String(done)} text={quips[quip % quips.length]} from="left" className="hero__bubble" />
-        </AnimatePresence>
-        <motion.button
-          className="hero__char"
-          onClick={poke}
-          aria-label={`Talk to ${t.short}`}
-          initial={{ x: -120, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 170, damping: 16, delay: 0.15 }}
-          whileTap={{ scale: 0.94, rotate: -3 }}
+      {RENDERED.has(t.id) ? (
+        <motion.section
+          className="hero-card"
+          initial={{ y: 24, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 170, damping: 18, delay: 0.1 }}
         >
-          <Character teacher={t.id} size={150} mood={talking ? "talking" : done ? "happy" : "idle"} mouth={mouth} wave={wave && !talking} />
-        </motion.button>
-        <motion.div className="hero__flask" initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 170, damping: 16, delay: 0.25 }}>
-          <Flask level={level} colors={t.liquid} size={150}>
-            <div className="flask__label flask__label--sm">
-              {Math.round(progress.minutesToday)}
-              <small>/ {profile.minutes} min today</small>
-            </div>
-          </Flask>
-        </motion.div>
-      </section>
+          <div className="hero-card__stage">
+          <motion.button
+            className="hero-card__cam"
+            onClick={() => onAsk()}
+            aria-label={`Start a live lesson with ${t.short}`}
+            whileTap={{ scale: 0.98 }}
+          >
+            <motion.img
+              src={renderUrl(t.id, "talk")}
+              alt=""
+              draggable="false"
+              animate={{ scale: talking ? 1.03 + mouth * 0.02 : [1, 1.025, 1] }}
+              transition={talking ? { type: "spring", stiffness: 200, damping: 20 } : { duration: 8, repeat: Infinity, ease: "easeInOut" }}
+            />
+            <span className="hero-card__shade" />
+            <span className="cam__live"><i /> {t.short} is free to talk</span>
+            <span className="hero-card__call">
+              <MicIcon size={20} /> Start a live lesson
+            </span>
+          </motion.button>
+          <AnimatePresence mode="wait">
+            <motion.button
+              key={quip + String(done)}
+              className="hero-card__say"
+              onClick={poke}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              aria-label={`Hear ${t.short} say something`}
+            >
+              {quips[quip % quips.length]}
+            </motion.button>
+          </AnimatePresence>
+          </div>
+          <div className="hero-card__goal">
+            <Flask level={level} colors={["#a993ff", "#7b5cff"]} size={58} />
+            <span>
+              <b>{Math.round(progress.minutesToday)} / {profile.minutes} min</b>
+              <small>today's goal</small>
+            </span>
+          </div>
+        </motion.section>
+      ) : (
+      <section className="hero">
+          <div className="hero__bg" />
+          <AnimatePresence mode="wait">
+            <Bubble key={quip + String(done)} text={quips[quip % quips.length]} from="left" className="hero__bubble" />
+          </AnimatePresence>
+          <motion.button
+            className="hero__char"
+            onClick={poke}
+            aria-label={`Talk to ${t.short}`}
+            initial={{ x: -120, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 170, damping: 16, delay: 0.15 }}
+            whileTap={{ scale: 0.94, rotate: -3 }}
+          >
+            <Character teacher={t.id} size={150} mood={talking ? "talking" : done ? "happy" : "idle"} mouth={mouth} wave={wave && !talking} />
+          </motion.button>
+          <motion.div className="hero__flask" initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 170, damping: 16, delay: 0.25 }}>
+            <Flask level={level} colors={t.liquid} size={150}>
+              <div className="flask__label flask__label--sm">
+                {Math.round(progress.minutesToday)}
+                <small>/ {profile.minutes} min today</small>
+              </div>
+            </Flask>
+          </motion.div>
+        </section>
+      )}
 
       <div className="cta-row">
         <Button className="cta-main" onClick={() => onLesson(next.id)}>

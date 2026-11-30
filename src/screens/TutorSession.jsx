@@ -1,16 +1,17 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Character from "../components/Character.jsx";
+import Character, { RENDERED, renderUrl } from "../components/Character.jsx";
 import { Bubble, bouncy, spring, useMouth } from "../components/ui.jsx";
 import { getTeacher } from "../lib/teachers.js";
 import { canListen, createListener, speaker, stripTags } from "../lib/voice.js";
 import { MuteButton, useSpeaking } from "../components/VoiceDock.jsx";
 import { askTeacher } from "../lib/brain.js";
 import { MicIcon } from "./Home.jsx";
+import { FEEDBACK } from "../onboarding/Onboarding.jsx";
 
 // Live, spoken session with the chosen teacher.
 // phase: "greeting" | "idle" | "listening" | "thinking" | "speaking"
-export default function TutorSession({ profile, teacherId, lesson, opener, onClose, onMinutes, onQuestion }) {
+export default function TutorSession({ profile, setProfile, teacherId, lesson, opener, onClose, onMinutes, onQuestion }) {
   const t = getTeacher(teacherId || profile.teacher);
   const { mouth, talking } = useMouth();
   const { muted } = useSpeaking();
@@ -31,6 +32,9 @@ export default function TutorSession({ profile, teacherId, lesson, opener, onClo
   const [mode, setMode] = useState(null);
   const [micState, setMicState] = useState("idle");
   const [showLog, setShowLog] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [plus, setPlus] = useState(false);
+  const chatEnd = useRef(null);
   const listener = useRef(null);
   const historyRef = useRef(history);
   historyRef.current = history;
@@ -179,10 +183,19 @@ export default function TutorSession({ profile, teacherId, lesson, opener, onClo
     ? ["What did you discover?", "Why does it matter today?", "Explain your big idea simply", "Where should I start?"]
     : ["Explain gradient descent simply", "Why do we step downhill?", "Give me a small hint", "Can you say that differently?"];
 
+  // The teacher's line that is being spoken right now (shown live, before it lands in history).
+  const lastA = [...history].reverse().find((m) => m.role === "assistant");
+  const liveLine = talking && caption && !(lastA && stripTags(lastA.content).includes(stripTags(caption))) ? caption : "";
+  useEffect(() => {
+    chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [history.length, phase, liveLine, heard]);
+  const rendered = RENDERED.has(t.id);
+  const camScale = phase === "listening" ? 1.06 : 1 + mouth * 0.02;
+
   return (
     <motion.div
-      className="tutor"
-      style={{ "--accent": t.color, "--accent-deep": t.deep, "--accent-soft": t.soft }}
+      className="tutor tutor--call"
+      style={{ "--tc": t.color, "--ts": t.soft }}
       initial={{ y: "100%" }}
       animate={{ y: 0 }}
       exit={{ y: "100%" }}
@@ -195,76 +208,105 @@ export default function TutorSession({ profile, teacherId, lesson, opener, onClo
           </svg>
         </motion.button>
         <div className="tutor__who">
-          <b>{t.name}</b>
+          <b>{t.short}</b>
           <span>
             <motion.i animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 1.4, repeat: Infinity }} /> Live lesson
             {mode === "demo" && <em className="tag">practice replies</em>}
           </span>
         </div>
-        <div className="tutor__actions">
-          <MuteButton muted={muted} />
-          <motion.button className="iconbtn" onClick={() => setShowLog((s) => !s)} whileTap={{ scale: 0.85 }} aria-label="Show conversation">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-            </svg>
-          </motion.button>
-        </div>
+        <motion.button className="iconbtn" onClick={() => setShowSettings(true)} whileTap={{ scale: 0.85 }} aria-label="Lesson settings">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" stroke="currentColor" strokeWidth="2.2" />
+            <path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+          </svg>
+        </motion.button>
       </div>
 
-      <div className="tutor__stage" onClick={() => talking && speaker.cancel()}>
-        <div className="tutor__glow" />
-        <AnimatePresence mode="wait">
-          {phase === "thinking" ? (
-            <motion.div key="dots" className="bubble bubble--bottom tutor__caption thinking" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={bouncy}>
-              {[0, 1, 2].map((k) => (
-                <motion.i key={k} animate={{ y: [0, -7, 0] }} transition={{ duration: 0.7, repeat: Infinity, delay: k * 0.14 }} />
-              ))}
+      {/* the "video call" frame */}
+      <motion.div
+        className={`cam cam--${phase}`}
+        initial={{ scale: 0.92, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 200, damping: 20, delay: 0.1 }}
+        onClick={() => talking && stopTalking()}
+      >
+        {rendered ? (
+          <motion.img
+            className="cam__img"
+            src={renderUrl(t.id, "talk")}
+            alt={`${t.name}, cartoon teacher, on a video call`}
+            animate={{ scale: camScale, y: talking ? -mouth * 4 : 0, rotate: phase === "thinking" ? -0.8 : 0 }}
+            transition={{ type: "spring", stiffness: 220, damping: 20 }}
+            draggable="false"
+          />
+        ) : (
+          <div className="cam__drawn">
+            <Character teacher={t.id} size={190} mood={mood} mouth={mouth} nodding={phase === "listening" && !!heard} />
+          </div>
+        )}
+        <span className="cam__live"><i /> LIVE</span>
+        {phase === "listening" && (
+          <span className="cam__listen" aria-hidden="true">
+            <Bars /> Listening
+          </span>
+        )}
+        <AnimatePresence>
+          {talking && (
+            <motion.button
+              className="cam__stop"
+              onClick={(e) => { e.stopPropagation(); stopTalking(); }}
+              initial={{ scale: 0.6, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.6, opacity: 0 }}
+              transition={bouncy}
+            >
+              <span className="dock__square" /> Stop
+              {hint && <span className="coach">Tap to stop me anytime</span>}
+            </motion.button>
+          )}
+        </AnimatePresence>
+      </motion.div>
+
+      {/* chat */}
+      <div className="chat" aria-live="polite">
+        {history.map((m, k) =>
+          m.role === "assistant" ? (
+            <motion.div key={k} className="cmsg cmsg--t" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
+              <p>{stripTags(m.content)}</p>
+              <div className="cmsg__tools">
+                <button onClick={() => { speaker.cancel(); speaker.say(m.content); }} aria-label="Hear this again">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" /><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                </button>
+              </div>
             </motion.div>
           ) : (
-            caption && <Bubble key={caption} text={caption} from="bottom" className="tutor__caption" speed={18} />
-          )}
-        </AnimatePresence>
-
-        <motion.div
-          className="tutor__char"
-          initial={{ scale: 0.6, y: 80 }}
-          animate={{ scale: 1, y: 0 }}
-          transition={{ type: "spring", stiffness: 180, damping: 15, delay: 0.15 }}
-        >
-          {phase === "listening" &&
-            [0, 1].map((k) => (
-              <motion.span
-                key={k}
-                className="ear-wave"
-                animate={{ scale: [0.8, 1.5], opacity: [0.5, 0] }}
-                transition={{ duration: 1.6, repeat: Infinity, delay: k * 0.8 }}
-              />
+            <motion.div key={k} className="cmsg cmsg--u" initial={{ opacity: 0, y: 12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring}>
+              <p>{m.content}</p>
+            </motion.div>
+          )
+        )}
+        {liveLine && (
+          <div className="cmsg cmsg--t cmsg--live">
+            <p>{stripTags(liveLine)}</p>
+          </div>
+        )}
+        {phase === "listening" && heard && (
+          <div className="cmsg cmsg--u cmsg--live">
+            <p>{heard}</p>
+          </div>
+        )}
+        {phase === "thinking" && (
+          <div className="cmsg cmsg--t cmsg--dots" aria-label={`${t.short} is thinking`}>
+            {[0, 1, 2].map((k) => (
+              <motion.i key={k} animate={{ y: [0, -5, 0], opacity: [0.5, 1, 0.5] }} transition={{ duration: 0.7, repeat: Infinity, delay: k * 0.14 }} />
             ))}
-          <Character teacher={t.id} size={250} mood={mood} mouth={mouth} nodding={phase === "listening" && !!heard} wave={phase === "greeting" && !talking} />
-        </motion.div>
+          </div>
+        )}
+        <div ref={chatEnd} />
       </div>
 
-      <div className="tutor__bottom">
-        <AnimatePresence>
-          {heard && (
-            <motion.div className="you" initial={{ opacity: 0, y: 16, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={spring}>
-              <small>You</small>
-              {heard}
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <div className="status" role="status" aria-live="polite">
-          {phase === "listening" && <Bars />}
-          <span>{status}</span>
-          {talking && (
-            <button className="stopchip" onClick={stopTalking}>
-              <span className="dock__square" /> Stop
-            </button>
-          )}
-        </div>
-
-        {!heard && history.length <= 1 && (
+      <div className="tutor__bottom tutor__bottom--call">
+        {!heard && history.length <= 1 && phase !== "thinking" && (
           <div className="sugg">
             {suggestions.map((s, k) => (
               <motion.button key={s} className="sugg__b" onClick={() => ask(s)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.6 + k * 0.07 }} whileTap={{ scale: 0.94 }}>
@@ -273,6 +315,9 @@ export default function TutorSession({ profile, teacherId, lesson, opener, onClo
             ))}
           </div>
         )}
+        <div className="status" role="status">
+          <span>{status}</span>
+        </div>
 
         {typing ? (
           <form
@@ -289,17 +334,28 @@ export default function TutorSession({ profile, teacherId, lesson, opener, onClo
                 <MicIcon size={22} />
               </button>
             )}
-            <motion.button type="submit" className="typebar__send" whileTap={{ scale: 0.88 }} disabled={!draft.trim()}>
+            <motion.button type="submit" className="typebar__send" whileTap={{ scale: 0.88 }} disabled={!draft.trim()} aria-label="Send">
               ↑
             </motion.button>
           </form>
         ) : (
           <div className="microw">
-            <motion.button className="round" onClick={() => setTyping(true)} whileTap={{ scale: 0.88 }} aria-label="Type instead">
-              ⌨︎
-            </motion.button>
+            <div className="plus-wrap">
+              <motion.button className={`round round--plus ${plus ? "round--on" : ""}`} onClick={() => setPlus((x) => !x)} whileTap={{ scale: 0.88 }} aria-label="More ways to answer" aria-expanded={plus}>
+                <motion.span animate={{ rotate: plus ? 45 : 0 }}>+</motion.span>
+              </motion.button>
+              <AnimatePresence>
+                {plus && (
+                  <motion.div className="plus-menu" initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.95 }} transition={spring}>
+                    <button onClick={() => { setPlus(false); setTyping(true); }}>⌨️ Type text</button>
+                    <button onClick={() => { setPlus(false); setHandsFree((h) => !h); }}>{handsFree ? "✋ Turn off hands-free" : "♾️ Hands-free talking"}</button>
+                    <button onClick={() => { setPlus(false); setShowLog(true); }}>📝 Whole conversation</button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
             <motion.button
-              className={`mic ${phase === "listening" ? "mic--on" : ""} ${talking ? "mic--stop" : ""}`}
+              className={`mic mic--call ${phase === "listening" ? "mic--on" : ""} ${talking ? "mic--stop" : ""}`}
               onClick={() => (talking ? stopTalking() : phase === "listening" ? listener.current?.finish() : startListening())}
               whileTap={{ scale: 0.9 }}
               animate={phase === "listening" ? { scale: [1, 1.06, 1] } : { scale: 1 }}
@@ -310,27 +366,16 @@ export default function TutorSession({ profile, teacherId, lesson, opener, onClo
                 <motion.span key={k} className="mic__ring" animate={{ scale: [1, 1.9], opacity: [0.45, 0] }} transition={{ duration: 1.8, repeat: Infinity, delay: k * 0.6 }} />
               ))}
               {talking || phase === "listening" ? <span className="mic__stop" /> : <MicIcon size={34} />}
-              <AnimatePresence>
-                {talking && hint && (
-                  <motion.span className="coach" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                    Tap to stop me anytime
-                  </motion.span>
-                )}
-              </AnimatePresence>
             </motion.button>
-            <motion.button
-              className={`round ${handsFree ? "round--on" : ""}`}
-              onClick={() => setHandsFree((h) => !h)}
-              whileTap={{ scale: 0.88 }}
-              aria-label="Hands-free mode"
-              title="Hands-free: listen again after each answer"
-            >
-              ∞
-            </motion.button>
+            <MuteButton muted={muted} />
           </div>
         )}
         {micState === "denied" && <p className="perm__note">Microphone blocked. You can type instead.</p>}
       </div>
+
+      <AnimatePresence>
+        {showSettings && <LessonSettings profile={profile} setProfile={setProfile} onClose={() => setShowSettings(false)} />}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showLog && (
@@ -349,6 +394,78 @@ export default function TutorSession({ profile, teacherId, lesson, opener, onClo
           </motion.div>
         )}
       </AnimatePresence>
+    </motion.div>
+  );
+}
+
+const SPEEDS = [0.75, 0.9, 1, 1.15, 1.25];
+const LENGTHS = [
+  { id: "short", label: "Short" },
+  { id: "normal", label: "Normal" },
+  { id: "long", label: "Longer" },
+];
+
+function LessonSettings({ profile, setProfile, onClose }) {
+  const [speed, setSpeed] = useState(speaker.speed || 1);
+  const fb = profile.feedback || "balanced";
+  const len = profile.replyLength || "normal";
+  const f = FEEDBACK.find((x) => x.id === fb);
+  useEffect(() => {
+    const k = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <motion.div className="sheet-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+      <motion.div
+        className="sheet lsheet"
+        role="dialog"
+        aria-label="Lesson settings"
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%" }}
+        transition={{ type: "spring", stiffness: 300, damping: 32 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className="sheet__grab" />
+        <div className="lsheet__head">
+          <button className="iconbtn" onClick={onClose} aria-label="Close settings">✕</button>
+          <b>Lesson settings</b>
+          <span style={{ width: 44 }} />
+        </div>
+        <div className="lgroup">
+          <div className="lrow">
+            <span>🎚️ Speech speed</span>
+            <div className="seg-mini">
+              {SPEEDS.map((v) => (
+                <button key={v} className={speed === v ? "on" : ""} onClick={() => { setSpeed(v); speaker.setSpeed(v); }}>
+                  {v}x
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="lrow">
+            <span>📝 Reply length</span>
+            <div className="seg-mini">
+              {LENGTHS.map((x) => (
+                <button key={x.id} className={len === x.id ? "on" : ""} onClick={() => setProfile?.({ replyLength: x.id })}>
+                  {x.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <p className="lsheet__label">Teacher feedback style</p>
+        <div className="fstyles">
+          {FEEDBACK.map((x) => (
+            <button key={x.id} className={`fstyle ${fb === x.id ? "fstyle--on" : ""}`} style={{ "--c": x.c }} onClick={() => setProfile?.({ feedback: x.id })} aria-pressed={fb === x.id}>
+              <span className="fcard__face">{x.face}</span>
+              <b>{x.title}</b>
+            </button>
+          ))}
+        </div>
+        <p className="lsheet__note">{f.text}</p>
+      </motion.div>
     </motion.div>
   );
 }

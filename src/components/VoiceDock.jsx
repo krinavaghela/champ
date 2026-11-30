@@ -48,7 +48,7 @@ export default function VoiceDock({ hidden }) {
           animate={{ y: 0, opacity: 1, scale: 1 }}
           exit={{ y: -70, opacity: 0 }}
           transition={bouncy}
-          style={{ "--accent": t.color }}
+          style={{ "--tc": t.color }}
         >
           <span className="dock__face">
             <Character teacher={t.id} crop="head" size={34} mood="talking" />

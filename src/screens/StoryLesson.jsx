@@ -85,7 +85,7 @@ export default function StoryLesson({ lesson, next, profile, partsDone, total, o
   return (
     <motion.div
       className={`story scene--${lesson.scene || "lab"}`}
-      style={{ "--accent": t.color, "--accent-deep": t.deep, "--accent-soft": t.soft }}
+      style={{ "--tc": t.color, "--ts": t.soft }}
       initial={{ y: "100%" }}
       animate={{ y: 0 }}
       exit={{ y: "100%" }}

@@ -76,7 +76,7 @@ export default function App() {
           <AnimatePresence mode="wait">
             {!state.onboarded ? (
               <motion.div key="onb" className="fill" exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.3 }}>
-                <Onboarding profile={state.profile} setProfile={setProfile} onDone={finishOnboarding} />
+                <Onboarding profile={state.profile} setProfile={setProfile} onDone={(o) => { finishOnboarding(); if (o?.start) openLesson(LESSONS[0].id); }} />
               </motion.div>
             ) : (
               <motion.div key="home" className="fill" initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4 }}>
@@ -137,6 +137,7 @@ export default function App() {
               <TutorSession
                 key="ask"
                 profile={state.profile}
+                setProfile={setProfile}
                 teacherId={overlay.teacher}
                 lesson={overlay.lesson}
                 opener={overlay.opener}

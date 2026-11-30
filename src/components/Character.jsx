@@ -1,6 +1,39 @@
 import { useEffect, useId, useState } from "react";
 import { getTeacher } from "../lib/teachers.js";
 
+// 3D-style renders exist for the six main teachers (public/teachers/*.webp).
+// Everyone else is still drawn in SVG by DrawnCharacter below.
+export const RENDERED = new Set(["einstein", "curie", "turing", "tesla", "davinci", "jobs"]);
+export const renderUrl = (id, kind = "wave") => `${import.meta.env.BASE_URL}teachers/${id}-${kind}.webp`;
+
+export default function Character(props) {
+  return RENDERED.has(props.teacher || "einstein") ? <Render3D {...props} /> : <DrawnCharacter {...props} />;
+}
+
+function Render3D({ teacher = "einstein", mood = "idle", mouth = 0, nodding = false, size = 220, crop, className = "", style }) {
+  const p = getTeacher(teacher);
+  const open = Math.max(0, Math.min(1, mouth));
+  if (crop === "head") {
+    return (
+      <span className={`r3d r3d--head ${className}`} style={{ width: size, height: size, ...style }} role="img" aria-label={`${p.name}, cartoon teacher`}>
+        <img src={renderUrl(teacher, "face")} alt="" draggable="false" />
+      </span>
+    );
+  }
+  // Talking: the render leans in and lifts with the voice, like someone speaking on a video call.
+  const talk = open > 0.06 ? { transform: `scale(${1 + open * 0.018}) translateY(${-open * 3}px)` } : undefined;
+  return (
+    <span
+      className={`r3d r3d--full r3d--${mood} ${nodding ? "r3d--nod" : ""} ${className}`}
+      style={{ width: size, height: size * 1.5, ...style }}
+      role="img"
+      aria-label={`${p.name}, cartoon teacher`}
+    >
+      <img src={renderUrl(teacher, "wave")} alt="" draggable="false" style={talk} />
+    </span>
+  );
+}
+
 // Cartoon portraits of real scientists and laureates, drawn entirely in SVG.
 // Style: bold ink outlines, flat colour with one cel-shade tone, big expressive
 // eyes, oversized noses and recognisable hair and clothes.
@@ -35,7 +68,7 @@ const FACE = {
 };
 const EDGE = { oval: 66, round: 63, long: 68, square: 64 };
 
-export default function Character({
+function DrawnCharacter({
   teacher = "einstein",
   mood = "idle",
   mouth = 0,

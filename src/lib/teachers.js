@@ -1,6 +1,13 @@
 import { PEOPLE, FEATURED, categoriesOf } from "./people.js";
 
 // Mix a hex colour toward white (amt > 0) or black (amt < 0).
+// Mix a hex colour toward another colour (t = 0..1).
+function mix(hex, to, t) {
+  const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+  const ch = [16, 8, 0].map((k) => Math.round(((a >> k) & 255) * (1 - t) + ((b >> k) & 255) * t));
+  return "#" + ch.map((c) => c.toString(16).padStart(2, "0")).join("");
+}
+
 function shade(hex, amt) {
   const n = parseInt(hex.slice(1), 16);
   const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -19,7 +26,7 @@ function build(p) {
     tagline: p.tagline || p.known,
     hello: p.hello || `Hello, I'm ${p.short}. ${p.known} Ask me anything, and we'll work it out together.`,
     deep: shade(p.color, -0.22),
-    soft: shade(p.color, 0.88),
+    soft: mix(p.color, "#1A1140", 0.74),
     liquid: [shade(p.color, 0.35), p.color],
     voice: {
       pitch: p.gender === "f" ? 1.08 : p.look.age >= 2 ? 0.86 : 0.96,

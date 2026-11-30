@@ -51,6 +51,14 @@ export class Speaker {
     this.queue = [];
     this.speaking = false;
     this.level = 0;
+    // Speech speed chosen in lesson settings (0.75 to 1.25).
+    this.speed = (() => {
+      try {
+        return Number(localStorage.getItem("champ:speed")) || 1;
+      } catch {
+        return 1;
+      }
+    })();
     this.muted = (() => {
       try {
         return localStorage.getItem(MUTE_KEY) === "1";
@@ -223,10 +231,17 @@ export class Speaker {
     }
     this._speakBrowser(item, token, done);
   }
+  setSpeed(v) {
+    this.speed = v;
+    try {
+      localStorage.setItem("champ:speed", String(v));
+    } catch {}
+  }
   _playUrl(url, item, token, done) {
     this._setupAudio();
     this._ctx?.state === "suspended" && this._ctx.resume().catch(() => {});
     const el = this._el;
+    el.playbackRate = this.speed || 1;
     let finished = false;
     const finish = () => {
       if (finished) return;
@@ -263,7 +278,7 @@ export class Speaker {
     if (v) u.voice = v;
     const cfg = TEACHERS[teacher]?.voice || {};
     u.pitch = cfg.pitch ?? 1;
-    u.rate = cfg.rate ?? 1;
+    u.rate = (cfg.rate ?? 1) * (this.speed || 1);
     u.onboundary = () => (this._pulse = 0.45);
     let finished = false;
     const finish = () => {

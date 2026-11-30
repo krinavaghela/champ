@@ -142,7 +142,7 @@ export default function FogLesson({ profile, lessonId, onClose, onComplete, onEx
   return (
     <motion.div
       className="lesson"
-      style={{ "--accent": t.color, "--accent-deep": t.deep, "--accent-soft": t.soft }}
+      style={{ "--tc": t.color, "--ts": t.soft }}
       initial={{ x: "100%" }}
       animate={{ x: 0 }}
       exit={{ x: "100%" }}

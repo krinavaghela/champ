@@ -1,12 +1,14 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import Character from "../components/Character.jsx";
+import Character, { renderUrl } from "../components/Character.jsx";
 import { Bubble, Button, bouncy, spring, useMouth, useDeviceRoot } from "../components/ui.jsx";
 import { CATEGORIES } from "../lib/people.js";
-import { TEACHERS } from "../lib/teachers.js";
+import { TEACHERS, TEACHER_LIST } from "../lib/teachers.js";
 import { speaker } from "../lib/voice.js";
 import { shot } from "../lib/shot.js";
+
+const ACCENT = { einstein: "German", curie: "French", turing: "British", tesla: "Balkan", davinci: "Italian", jobs: "Californian" };
 
 // Hall of Laureates: pick a field, meet the top 5 winners, learn from any of them.
 export default function Legends({ profile, setProfile, onAsk, onSeen, notify, initialCat = "physics" }) {
@@ -19,6 +21,33 @@ export default function Legends({ profile, setProfile, onAsk, onSeen, notify, in
 
   return (
     <div className="legends">
+      <div className="tgrid__head">
+        <b>Live teachers</b>
+        <small>Tap one to talk, or make them your teacher</small>
+      </div>
+      <motion.div className="tgrid" initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.05 } } }}>
+        {TEACHER_LIST.map((tt) => (
+          <motion.button
+            key={tt.id}
+            className={`tgrid__card ${profile.teacher === tt.id ? "tgrid__card--mine" : ""}`}
+            variants={{ hidden: { opacity: 0, y: 16, scale: 0.96 }, show: { opacity: 1, y: 0, scale: 1 } }}
+            whileTap={{ scale: 0.96 }}
+            onClick={() => setOpen(tt.id)}
+            aria-label={`${tt.name}. ${ACCENT[tt.id] || ""}`}
+          >
+            <img src={renderUrl(tt.id, "face")} alt="" draggable="false" loading="lazy" />
+            {profile.teacher === tt.id && <span className="tgrid__mine">Your teacher</span>}
+            <span className="tgrid__txt">
+              <b>{tt.short}</b>
+              <small>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" /><path d="M16 8.5a5 5 0 0 1 0 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                {ACCENT[tt.id]}
+              </small>
+            </span>
+          </motion.button>
+        ))}
+      </motion.div>
+
       <p className="legends__sub">Pick a field, meet its greatest prize winners, and learn straight from them.</p>
 
       <div className="cats">
@@ -144,7 +173,7 @@ function LaureateSheet({ id, mine, onClose, onAsk, onChoose }) {
         role="dialog"
         aria-modal="true"
         aria-label={p.name}
-        style={{ "--accent": p.color, "--accent-deep": p.deep, "--accent-soft": p.soft }}
+        style={{ "--tc": p.color, "--ts": p.soft }}
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
