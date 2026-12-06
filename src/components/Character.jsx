@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { getTeacher } from "../lib/teachers.js";
+import TalkingFace from "./TalkingFace.jsx";
 
 // 3D-style renders exist for the six main teachers (public/teachers/*.webp).
 // Everyone else is still drawn in SVG by DrawnCharacter below.
@@ -21,8 +22,6 @@ function Render3D({ teacher = "einstein", mood = "idle", mouth = 0, nodding = fa
       </span>
     );
   }
-  // Talking: the render leans in and lifts with the voice, like someone speaking on a video call.
-  const talk = open > 0.06 ? { transform: `scale(${1 + open * 0.018}) translateY(${-open * 3}px)` } : undefined;
   return (
     <span
       className={`r3d r3d--full r3d--${mood} ${nodding ? "r3d--nod" : ""} ${className}`}
@@ -30,7 +29,7 @@ function Render3D({ teacher = "einstein", mood = "idle", mouth = 0, nodding = fa
       role="img"
       aria-label={`${p.name}, cartoon teacher`}
     >
-      <img src={renderUrl(teacher, "wave")} alt="" draggable="false" style={talk} />
+      <TalkingFace teacher={teacher} kind="wave" focusY={0.06} />
     </span>
   );
 }

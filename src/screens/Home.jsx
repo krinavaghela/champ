@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import TalkingFace from "../components/TalkingFace.jsx";
 import { useBack } from "../lib/back.js";
 import { useEffect, useState } from "react";
 import Character, { RENDERED, renderUrl } from "../components/Character.jsx";
@@ -186,13 +187,7 @@ function Dashboard({ state, setProfile, onLesson, onAsk, notify, t, setTab }) {
             aria-label={`Talk with ${t.short}`}
             whileTap={{ scale: 0.98 }}
           >
-            <motion.img
-              src={renderUrl(t.id, "talk")}
-              alt=""
-              draggable="false"
-              animate={{ scale: talking ? 1.03 + mouth * 0.02 : [1, 1.025, 1] }}
-              transition={talking ? { type: "spring", stiffness: 200, damping: 20 } : { duration: 8, repeat: Infinity, ease: "easeInOut" }}
-            />
+            <TalkingFace teacher={t.id} kind="talk" focusY={0.3} className="hero-card__face" />
             <span className="hero-card__shade" />
             {live ? (
               <span className="cam__live"><i /> {t.short} is free to talk</span>

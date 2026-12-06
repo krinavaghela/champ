@@ -326,6 +326,7 @@ export class Speaker {
 }
 
 export const speaker = new Speaker();
+if (typeof window !== "undefined") window.__champSpeaker = speaker; // lets the automated tests drive the voice
 
 // ---------- Listening (speech-to-text, patient) ----------
 

@@ -892,7 +892,7 @@ body { background: #07041a; color: var(--ink); }
 /* ---------- 3D teacher renders ---------- */
 .r3d { position: relative; display: block; flex: none; }
 .r3d img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
-.r3d--full img { object-position: 50% 0; transform-origin: 50% 85%; animation: r3d-breathe 4s ease-in-out infinite; transition: transform 0.12s; }
+.r3d--full img, .r3d--full canvas { object-position: 50% 0; transform-origin: 50% 85%; }
 /* soft edges so the render melts into any dark surface */
 /* Every edge fades fully to transparent, so the render's own background never shows as a box on any screen colour. */
 .r3d--full { -webkit-mask-image: radial-gradient(closest-side at 50% 46%, #000 70%, transparent 100%); mask-image: radial-gradient(closest-side at 50% 46%, #000 70%, transparent 100%); }
@@ -1149,3 +1149,7 @@ body { background: #07041a; color: var(--ink); }
   .tcard__art { height: 120px; }
   .tcard p { display: none; }
 }
+/* talking faces (canvas) */
+.talkface { display: block; width: 100%; height: 100%; }
+.cam__img { width: 100%; height: 100%; }
+.hero-card__face { position: absolute; inset: 0; }

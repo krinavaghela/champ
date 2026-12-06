@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import TalkingFace from "../components/TalkingFace.jsx";
 import { useBack } from "../lib/back.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Character, { RENDERED, renderUrl } from "../components/Character.jsx";
@@ -260,14 +261,13 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
         onClick={() => talking && stopTalking()}
       >
         {rendered ? (
-          <motion.img
+          <motion.div
             className="cam__img"
-            src={renderUrl(t.id, "talk")}
-            alt={`${t.name}, cartoon teacher, on a video call`}
-            animate={{ scale: camScale, y: talking ? -mouth * 4 : 0, rotate: phase === "thinking" ? -0.8 : 0 }}
+            animate={{ scale: phase === "listening" ? 1.06 : 1, rotate: phase === "thinking" ? -0.8 : 0 }}
             transition={{ type: "spring", stiffness: 220, damping: 20 }}
-            draggable="false"
-          />
+          >
+            <TalkingFace teacher={t.id} kind="talk" focusY={0.3} alt={`${t.name}, cartoon teacher, on a video call`} />
+          </motion.div>
         ) : (
           <div className="cam__drawn">
             <Character teacher={t.id} size={190} mood={mood} mouth={mouth} nodding={phase === "listening" && !!heard} />
