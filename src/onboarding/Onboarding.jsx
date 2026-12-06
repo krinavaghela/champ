@@ -134,7 +134,7 @@ function Welcome({ onNext, onSkip }) {
       </motion.div>
       <Header
         title={<>A school with history's greatest teachers</>}
-        sub="Learn AI through stories with Einstein, Curie, Turing and more. Endlessly patient, always listening."
+        sub="For curious learners aged 10 to 16. Learn AI through stories with Einstein, Curie, Turing and more."
       />
       <motion.div key={tt.id + "n"} className="hero-name" initial={{ y: 8, scale: 0.9 }} animate={{ y: 0, scale: 1 }} transition={bouncy}>
         {tt.name}

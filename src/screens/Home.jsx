@@ -5,6 +5,7 @@ import Badge from "../components/Badge.jsx";
 import Tale from "../components/Tale.jsx";
 import { LogoMark } from "../components/Logo.jsx";
 import { Bubble, Button, Confetti, Flask, bouncy, spring, useMouth } from "../components/ui.jsx";
+import { aiReady } from "../lib/brain.js";
 import { getTeacher } from "../lib/teachers.js";
 import { BADGES, BADGE } from "../lib/badges.js";
 import { COURSE, LESSONS, UNITS } from "../lib/course.js";
@@ -105,6 +106,14 @@ export default function Home(props) {
 /* ---------------------------------------------------------------- Home dashboard */
 
 function Dashboard({ state, setProfile, onLesson, onAsk, t, setTab }) {
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    let on = true;
+    aiReady().then((ok) => on && setLive(ok));
+    return () => {
+      on = false;
+    };
+  }, []);
   const allDone = LESSONS.every((l) => state.progress.lessonsDone.includes(l.id));
   const { profile, progress } = state;
   const [quip, setQuip] = useState(0);
@@ -125,11 +134,12 @@ function Dashboard({ state, setProfile, onLesson, onAsk, t, setTab }) {
   const recommended = LESSONS.filter((l) => !progress.lessonsDone.includes(l.id) && lessonState(progress, l).open).slice(0, 3);
   const extra = LESSONS.filter((l) => !progress.lessonsDone.includes(l.id) && !recommended.includes(l)).slice(0, 3 - recommended.length);
 
-  // Daily challenge: one idea from the course, chosen by date.
+  // Daily challenge: one idea the learner has already met, chosen by date. Nothing until the first lesson is done.
   const dayIndex = Math.floor(Date.now() / 86400000);
-  const pool = LESSONS.filter((l) => l.concepts?.length);
-  const ch = pool[dayIndex % pool.length];
-  const challengeConcept = ch?.concepts?.[0];
+  const pool = LESSONS.filter((l) => l.concepts?.length && progress.lessonsDone.includes(l.id)).flatMap((l) => l.concepts.map((c) => ({ l, c })));
+  const pick = pool.length ? pool[dayIndex % pool.length] : null;
+  const ch = pick?.l;
+  const challengeConcept = pick?.c;
 
   const quips = done
     ? [`Goal reached! I'm proud of you, ${profile.name}.`, "Your flask is full. Rest that brilliant brain!"]
@@ -171,7 +181,7 @@ function Dashboard({ state, setProfile, onLesson, onAsk, t, setTab }) {
           <motion.button
             className="hero-card__cam"
             onClick={() => onAsk()}
-            aria-label={`Start a live lesson with ${t.short}`}
+            aria-label={`Talk with ${t.short}`}
             whileTap={{ scale: 0.98 }}
           >
             <motion.img
@@ -182,9 +192,13 @@ function Dashboard({ state, setProfile, onLesson, onAsk, t, setTab }) {
               transition={talking ? { type: "spring", stiffness: 200, damping: 20 } : { duration: 8, repeat: Infinity, ease: "easeInOut" }}
             />
             <span className="hero-card__shade" />
-            <span className="cam__live"><i /> {t.short} is free to talk</span>
+            {live ? (
+              <span className="cam__live"><i /> {t.short} is free to talk</span>
+            ) : (
+              <span className="cam__live cam__live--practice">Practice mode</span>
+            )}
             <span className="hero-card__call">
-              <MicIcon size={20} /> Start a live lesson
+              <MicIcon size={20} /> {live ? "Start a live lesson" : `Talk with ${t.short}`}
             </span>
           </motion.button>
           <AnimatePresence mode="wait">

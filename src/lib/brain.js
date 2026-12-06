@@ -13,6 +13,25 @@ const getSample = () => {
   return (samplePromise ||= window.claude.use("sample").catch(() => null));
 };
 
+// True when a real AI can answer: the local Champ server, or Claude inside a published claude.ai page.
+// On the public website neither exists, so the teacher runs in practice mode.
+export const aiAvailable = () => HAS_SERVER || (typeof window !== "undefined" && !!window.claude?.use);
+
+// Resolves true once we know a real AI can answer. Inside a claude.ai page, Claude arrives a moment after load.
+let readyPromise = null;
+export function aiReady() {
+  if (HAS_SERVER) return Promise.resolve(true);
+  return (readyPromise ||= new Promise((resolve) => {
+    let waited = 0;
+    const tick = () => {
+      if (typeof window !== "undefined" && window.claude?.use) return getSample().then((s) => resolve(!!s));
+      if ((waited += 100) >= 1500) return resolve(false);
+      setTimeout(tick, 100);
+    };
+    tick();
+  }));
+}
+
 export async function askTeacher({ messages, teacher, profile, lesson, onMode, onDelta, signal }) {
   if (serverOk !== false) {
     try {

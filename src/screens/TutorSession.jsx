@@ -5,13 +5,13 @@ import { Bubble, bouncy, spring, useMouth } from "../components/ui.jsx";
 import { getTeacher } from "../lib/teachers.js";
 import { canListen, createListener, speaker, stripTags } from "../lib/voice.js";
 import { MuteButton, useSpeaking } from "../components/VoiceDock.jsx";
-import { askTeacher } from "../lib/brain.js";
+import { askTeacher, aiAvailable, aiReady } from "../lib/brain.js";
 import { MicIcon } from "./Home.jsx";
 import { FEEDBACK } from "../onboarding/Onboarding.jsx";
 
 // Live, spoken session with the chosen teacher.
 // phase: "greeting" | "idle" | "listening" | "thinking" | "speaking"
-export default function TutorSession({ profile, setProfile, teacherId, lesson, opener, onClose, onQuestion }) {
+export default function TutorSession({ profile, setProfile, teacherId, lesson, opener, topic, onClose, onQuestion }) {
   const t = getTeacher(teacherId || profile.teacher);
   const { mouth, talking } = useMouth();
   const { muted } = useSpeaking();
@@ -27,7 +27,9 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
   const [heard, setHeard] = useState("");
   const [history, setHistory] = useState([]);
   const [handsFree, setHandsFree] = useState(canListen);
-  const [typing, setTyping] = useState(!canListen);
+  const [typing, setTyping] = useState(false);
+  // Practice mode: no real AI on this page (the public website has no server). Say so plainly.
+  const [practice, setPractice] = useState(() => !aiAvailable());
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState(null);
   const [micState, setMicState] = useState("idle");
@@ -97,7 +99,10 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
           teacher: t.id,
           profile,
           lesson,
-          onMode: setMode,
+          onMode: (m) => {
+            setMode(m);
+            setPractice(m === "demo");
+          },
           onDelta: (text) => {
             full += text;
             pending += text;
@@ -140,14 +145,25 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
 
   // Greeting (or the lesson's opening question) when the session opens.
   useEffect(() => {
-    const line =
+    const base =
       opener ||
       `Hello ${profile.name || "my friend"}! I'm listening. Ask me anything, or tell me what's confusing you. There's no rush.`;
-    const id = setTimeout(() => {
-      speaker.say(line);
-      setHistory([{ role: "assistant", content: line }]);
-    }, 450);
-    return () => clearTimeout(id);
+    let alive = true;
+    const started = Date.now();
+    // Wait (briefly) to learn whether a real AI is here, so the greeting is honest about practice mode.
+    aiReady().then((ok) => {
+      if (!alive) return;
+      setPractice(!ok);
+      const line = ok ? base : `${base} Quick note: on this website I'm in practice mode, so my answers come from the lessons, not a live AI.`;
+      setTimeout(() => {
+        if (!alive) return;
+        speaker.say(line);
+        setHistory([{ role: "assistant", content: line }]);
+      }, Math.max(0, 450 - (Date.now() - started)));
+    });
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -176,9 +192,14 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
             ? "Type your question"
             : "Tap the mic to talk";
 
+  // Suggestions follow what the learner is doing right now, never a lesson they haven't reached.
   const suggestions = teacherId
     ? ["What did you discover?", "Why does it matter today?", "Explain your big idea simply", "Where should I start?"]
-    : ["Explain gradient descent simply", "Why do we step downhill?", "Give me a small hint", "Can you say that differently?"];
+    : lesson && /stuck on this question/.test(lesson)
+      ? ["Give me a small hint", "Can you say that differently?", "Why is that the answer?"]
+      : topic
+        ? [`What is ${topic.toLowerCase()}?`, `Why does ${topic.toLowerCase()} matter?`, "Give me an example", "Can you say that differently?"]
+        : ["What is AI?", "How does a machine learn?", "Give me an example", "What should I learn first?"];
 
   // The teacher's line that is being spoken right now (shown live, before it lands in history).
   const lastA = [...history].reverse().find((m) => m.role === "assistant");
@@ -207,8 +228,13 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
         <div className="tutor__who">
           <b>{t.short}</b>
           <span>
-            <motion.i animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 1.4, repeat: Infinity }} /> Live lesson
-            {mode === "demo" && <em className="tag">practice replies</em>}
+            {practice ? (
+              <>Practice mode</>
+            ) : (
+              <>
+                <motion.i animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 1.4, repeat: Infinity }} /> Live lesson
+              </>
+            )}
           </span>
         </div>
         <motion.button className="iconbtn" onClick={() => setShowSettings(true)} whileTap={{ scale: 0.85 }} aria-label="Lesson settings">
@@ -241,7 +267,11 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
             <Character teacher={t.id} size={190} mood={mood} mouth={mouth} nodding={phase === "listening" && !!heard} />
           </div>
         )}
-        <span className="cam__live"><i /> LIVE</span>
+        {practice ? (
+          <span className="cam__live cam__live--practice" title="On this website the teacher uses answers from the lessons, not a live AI">PRACTICE MODE</span>
+        ) : (
+          <span className="cam__live"><i /> LIVE</span>
+        )}
         {phase === "listening" && (
           <span className="cam__listen" aria-hidden="true">
             <Bars /> Listening
@@ -316,57 +346,67 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
           <span>{status}</span>
         </div>
 
-        {typing ? (
+        <div className="askbar">
+          <div className="plus-wrap">
+            <motion.button className={`round round--plus ${plus ? "round--on" : ""}`} onClick={() => setPlus((x) => !x)} whileTap={{ scale: 0.88 }} aria-label="More options" aria-expanded={plus}>
+              <motion.span animate={{ rotate: plus ? 45 : 0 }}>+</motion.span>
+            </motion.button>
+            <AnimatePresence>
+              {plus && (
+                <motion.div className="plus-menu" initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.95 }} transition={spring}>
+                  {canListen && <button onClick={() => { setPlus(false); setHandsFree((h) => !h); }}>{handsFree ? "✋ Turn off hands-free" : "♾️ Hands-free talking"}</button>}
+                  <button onClick={() => { setPlus(false); setShowLog(true); }}>📝 Whole conversation</button>
+                  <button onClick={() => { setPlus(false); setShowSettings(true); }}>⚙️ Lesson settings</button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
           <form
-            className="typebar"
+            className="askbar__form"
             onSubmit={(e) => {
               e.preventDefault();
+              if (!draft.trim()) return;
               ask(draft);
               setDraft("");
             }}
           >
-            <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`Ask ${t.short} anything…`} />
-            {canListen && (
-              <button type="button" className="typebar__mic" onClick={startListening} aria-label="Use microphone">
-                <MicIcon size={22} />
-              </button>
-            )}
-            <motion.button type="submit" className="typebar__send" whileTap={{ scale: 0.88 }} disabled={!draft.trim()} aria-label="Send">
-              ↑
-            </motion.button>
-          </form>
-        ) : (
-          <div className="microw">
-            <div className="plus-wrap">
-              <motion.button className={`round round--plus ${plus ? "round--on" : ""}`} onClick={() => setPlus((x) => !x)} whileTap={{ scale: 0.88 }} aria-label="More ways to answer" aria-expanded={plus}>
-                <motion.span animate={{ rotate: plus ? 45 : 0 }}>+</motion.span>
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onFocus={() => setTyping(true)}
+              placeholder={`Type to ${t.short}…`}
+              aria-label={`Type a message to ${t.short}`}
+              enterKeyHint="send"
+            />
+            {draft.trim() && (
+              <motion.button type="submit" className="askbar__send" initial={{ scale: 0.6 }} animate={{ scale: 1 }} whileTap={{ scale: 0.88 }} aria-label="Send">
+                ↑
               </motion.button>
-              <AnimatePresence>
-                {plus && (
-                  <motion.div className="plus-menu" initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.95 }} transition={spring}>
-                    <button onClick={() => { setPlus(false); setTyping(true); }}>⌨️ Type text</button>
-                    <button onClick={() => { setPlus(false); setHandsFree((h) => !h); }}>{handsFree ? "✋ Turn off hands-free" : "♾️ Hands-free talking"}</button>
-                    <button onClick={() => { setPlus(false); setShowLog(true); }}>📝 Whole conversation</button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            )}
+          </form>
+          {canListen ? (
             <motion.button
-              className={`mic mic--call ${phase === "listening" ? "mic--on" : ""} ${talking ? "mic--stop" : ""}`}
+              className={`mic mic--call mic--small ${phase === "listening" ? "mic--on" : ""} ${talking ? "mic--stop" : ""}`}
               onClick={() => (talking ? stopTalking() : phase === "listening" ? listener.current?.finish() : startListening())}
               whileTap={{ scale: 0.9 }}
               animate={phase === "listening" ? { scale: [1, 1.06, 1] } : { scale: 1 }}
               transition={phase === "listening" ? { duration: 1.2, repeat: Infinity } : bouncy}
-              aria-label={talking ? `Stop ${t.short}` : phase === "listening" ? "Done speaking" : "Start talking"}
+              aria-label={talking ? `Stop ${t.short}` : phase === "listening" ? "Done speaking" : "Talk out loud"}
             >
               {phase === "listening" && [0, 1, 2].map((k) => (
                 <motion.span key={k} className="mic__ring" animate={{ scale: [1, 1.9], opacity: [0.45, 0] }} transition={{ duration: 1.8, repeat: Infinity, delay: k * 0.6 }} />
               ))}
-              {talking || phase === "listening" ? <span className="mic__stop" /> : <MicIcon size={34} />}
+              {talking || phase === "listening" ? <span className="mic__stop" /> : <MicIcon size={26} />}
             </motion.button>
-            <MuteButton muted={muted} />
-          </div>
-        )}
+          ) : (
+            talking && (
+              <button className="mic mic--call mic--small mic--stop" onClick={stopTalking} aria-label={`Stop ${t.short}`}>
+                <span className="mic__stop" />
+              </button>
+            )
+          )}
+          <MuteButton muted={muted} />
+        </div>
         {micState === "denied" && <p className="perm__note">Microphone blocked. You can type instead.</p>}
       </div>
 

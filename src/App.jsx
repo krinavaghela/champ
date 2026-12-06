@@ -47,7 +47,13 @@ export default function App() {
   const openTutor = (teacher, opts) => {
     explainCounted.current = false;
     if (opts) return setOverlay({ type: "ask", teacher, ...opts });
-    if (!teacher || teacher === state.profile.teacher) return setOverlay({ type: "ask" });
+    if (!teacher || teacher === state.profile.teacher) {
+      const doneIds = state.progress.lessonsDone;
+      const lastDone = [...LESSONS].reverse().find((l) => doneIds.includes(l.id));
+      const current = LESSONS.find((l) => !doneIds.includes(l.id));
+      const l = lastDone || current;
+      return setOverlay({ type: "ask", topic: l?.concepts?.[0] || l?.topic });
+    }
     const p = getTeacher(teacher);
     const hall = categoriesOf(teacher)[0];
     setOverlay({
@@ -162,6 +168,7 @@ export default function App() {
                 teacherId={overlay.teacher}
                 lesson={overlay.lesson}
                 opener={overlay.opener}
+                topic={overlay.topic}
                 onClose={() => setOverlay(null)}
                 onQuestion={({ text, voice, teacher }) => {
                   const explain = overlay.kind === "explain" && !explainCounted.current;

@@ -12,7 +12,7 @@ import { shot } from "../lib/shot.js";
 import { dayKey } from "../lib/store.js";
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐯", "🐸", "🐙", "🦉", "🐬", "🦄", "🐨", "🐵", "🤖"];
-const AGES = ["6–8", "9–11", "12–14", "15–17", "18+"];
+const AGES = ["10–11", "12–13", "14–16"];
 const LEVELS = ["Brand new", "I know a little", "I know a lot"];
 const INTERESTS = ["Robots", "Games", "Art", "Stories", "Space", "Animals", "Music", "Coding", "Science"];
 export const LANGUAGES = ["English", "Español", "Français", "Deutsch", "हिन्दी", "Português", "中文", "العربية", "Italiano", "日本語"];

@@ -2,6 +2,8 @@
 // They follow the same teaching rules as the real teacher: ask first, hint second, never hand over the answer.
 // They read the lesson context string that every screen already passes to the teacher.
 
+import { LESSONS } from "./course.js";
+
 const STOP = new Set(
   "about above after again against because before being below between both could does doing down during each from further have having here into itself just more most other over same should some such than that their them then there these they this those through under until very what when where which while with would your yours when will make makes made like also only many much into onto upon".split(" ")
 );
@@ -24,6 +26,38 @@ const words = (s) =>
 // Loose match so "learning" matches "learns" and "steps" matches "step".
 const stem = (w) => w.replace(/(ing|ed|es|s)$/, "");
 
+// Find the lesson a question is about, from its title, topic and key ideas.
+const QWORDS = new Set("what whats how why explain tell define mean means meaning simple simply words please does work works about".split(" "));
+// Everyday names for ideas, checked first.
+const ALIAS = [
+  [/\bneural net(work)?s?\b|\bneurons?\b|\bdeep learning\b/i, "many-voters"],
+  [/\b(what is|what's|whats) (ai|artificial intelligence)\b|^\W*(ai|artificial intelligence)\W*$/i, "can-machines-think", "AI means machines doing things that seem to need intelligence, like understanding words, recognising pictures or learning from examples. Today most AI learns patterns from lots of examples instead of following hand-written rules."],
+  [/\bmachine learning\b/i, "rules-or-learning"],
+  [/\b(llm|large language model|chatgpt|chatbot|claude)s?\b/i, "the-transformer", "Chatbots like ChatGPT and Claude are large language models. They learned from huge amounts of text to guess the next word, one token at a time, using a transformer, and then people taught them to be helpful and honest."],
+  [/\bhallucinat|\bbias|\bsafe(ty)?\b|\bethic/i, "fair-and-safe"],
+  [/\bimage|\bpicture|\bvision\b|\bcnn\b/i, "seeing-in-patterns"],
+];
+function lessonFor(question) {
+  for (const [re, id, answer] of ALIAS) if (re.test(question)) return { ...LESSONS.find((l) => l.id === id), answer };
+  const q = words(question).filter((w) => !QWORDS.has(w)).map(stem);
+  if (!q.length) return null;
+  let best = null, bestScore = 0;
+  for (const l of LESSONS) {
+    const strong = new Set(words([l.title, l.topic, ...(l.concepts || [])].join(" ")).map(stem));
+    const weak = new Set(words(`${l.sub || ""} ${l.explain?.key || ""}`).map(stem));
+    const score = q.reduce((n, w) => n + (strong.has(w) ? 3 : weak.has(w) ? 1 : 0), 0);
+    if (score > bestScore) { best = l; bestScore = score; }
+  }
+  return bestScore >= 3 ? best : null;
+}
+const firstSentences = (text, n = 2) => (text.match(/[^.!?]+[.!?]+/g) || [text]).slice(0, n).map((x) => x.trim()).join(" ");
+// The fog lesson is a simulation without a written answer key, so it gets one here.
+const KEY = {
+  fog: "A machine learns by walking downhill on a hill of mistakes. It feels which way the ground slopes, then steps the opposite way, and the size of each step is called the learning rate.",
+};
+const keyOf = (l) => l?.answer || l?.explain?.key || KEY[l?.id] || "";
+const isQuestion = (t) => /\?\s*$/.test(t) || /^(what|whats|what's|how|why|explain|tell me|define|can you|could you|who|where|when|is|are|does|do)\b/i.test(t);
+
 const UNSURE = /^(idk|i don'?t know|no idea|not sure|dunno|\?+|help|i'?m stuck|what\??)$/i;
 
 export function practiceReply({ messages, lesson }) {
@@ -36,7 +70,9 @@ export function practiceReply({ messages, lesson }) {
   if (UNSURE.test(said) || said.split(/\s+/).length < 2) {
     return hint && turn >= 1
       ? `[warmly] That's completely fine. Here's a small hint: ${hint} What do you think now?`
-      : `[warmly] That's completely fine, not knowing is where every discovery starts. Let's make it smaller: what is one thing you noticed in the story about ${T}?`;
+      : topic
+        ? `[warmly] That's completely fine, not knowing is where every discovery starts. Let's make it smaller: what is one thing you noticed in the story about ${T}?`
+        : `[warmly] That's completely fine, not knowing is where every discovery starts. What's one thing you're curious about? Even a tiny question is a great start.`;
   }
 
   // Explaining back, or the daily challenge: compare the learner's words with the answer key.
@@ -65,9 +101,16 @@ export function practiceReply({ messages, lesson }) {
     return `[warmly] You're closer than you think. Go back and pick the answer that matches the hint. If it's not right, that's useful too: we learn from it.`;
   }
 
-  // Open conversation.
+  // Open conversation: a direct question gets a short, simple answer from the lessons, then a question back.
+  if (isQuestion(said)) {
+    const l = lessonFor(said);
+    if (keyOf(l)) {
+      return `[warmly] Good question! Here's the simple version: ${firstSentences(keyOf(l))} You'll explore this in the lesson "${l.title}". Which part would you like to dig into?`;
+    }
+    return `[thoughtfully] That's a big question! In practice mode I can only answer from Champ's lessons, like tokens, neural networks or transformers. Ask me about one of those, or tell me what made you curious.`;
+  }
   const ladder = [
-    `[curious] Ooh, good question${topic ? ` about ${T}` : ""}. Before I explain, what do you think? Even a wild guess helps me see how you're thinking.`,
+    `[curious] Interesting! Tell me more: why do you think that? Your own reasons are the best place to start.`,
     `[thoughtfully] I like how you're thinking. Let's test your idea: if it's right, what would you expect to happen next?`,
     `Nice. Now try saying the whole idea in your own words, as if you were teaching a friend.`,
     `[warmly] That's a real explanation, and you did the thinking yourself. Shall we try the next lesson, or would you like to ask me something new?`,
