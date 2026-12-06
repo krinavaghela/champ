@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useState } from "react";
+import { openInfo } from "../lib/info.js";
+import { useBack } from "../lib/back.js";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Character from "../components/Character.jsx";
 import VoiceSettings from "../components/VoiceSettings.jsx";
@@ -10,17 +12,28 @@ import { progressStats } from "./Rewards.jsx";
 import { LESSONS } from "../lib/course.js";
 import { shot } from "../lib/shot.js";
 import { dayKey } from "../lib/store.js";
+import { aiReady } from "../lib/brain.js";
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐯", "🐸", "🐙", "🦉", "🐬", "🦄", "🐨", "🐵", "🤖"];
 const AGES = ["10–11", "12–13", "14–16"];
 const LEVELS = ["Brand new", "I know a little", "I know a lot"];
 const INTERESTS = ["Robots", "Games", "Art", "Stories", "Space", "Animals", "Music", "Coding", "Science"];
 export const LANGUAGES = ["English", "Español", "Français", "Deutsch", "हिन्दी", "Português", "中文", "العربية", "Italiano", "日本語"];
+export const LANG_CODE = { English: "en", Español: "es", Français: "fr", Deutsch: "de", "हिन्दी": "hi", Português: "pt", "中文": "zh", "العربية": "ar", Italiano: "it", "日本語": "ja" };
 
 // Profile & Settings: who you are, your teacher, accessibility, voice & AI, and the parent area.
 export default function Profile({ state, setProfile, setSettings, setParent, onReset, notify, t }) {
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    let on = true;
+    aiReady().then((ok) => on && setLive(ok));
+    return () => {
+      on = false;
+    };
+  }, []);
   const { profile, settings } = state;
   const [parent, setParentOpen] = useState(!!shot("parent"));
+  useBack(parent, () => setParentOpen(false));
   const root = useDeviceRoot();
   const teachers = TEACHER_LIST.some((x) => x.id === t.id) ? TEACHER_LIST : [...TEACHER_LIST.slice(0, 5), t];
 
@@ -68,12 +81,16 @@ export default function Profile({ state, setProfile, setSettings, setParent, onR
           />
         </Field>
         <Field label="My teacher speaks">
-          <select className="select" value={profile.language || "English"} onChange={(e) => setProfile({ language: e.target.value })} aria-label="Language">
+          <select className="select" value={live ? profile.language || "English" : "English"} disabled={!live} onChange={(e) => setProfile({ language: e.target.value })} aria-label="Language">
             {LANGUAGES.map((l) => (
               <option key={l}>{l}</option>
             ))}
           </select>
-          <small className="field__hint">Your teacher answers in this language. Lessons are in English for now.</small>
+          <small className="field__hint">
+            {live
+              ? "Your teacher answers your questions in this language. Lessons are in English for now."
+              : "On this website the teacher is in practice mode and speaks English only. Other languages work when the AI teacher is on."}
+          </small>
         </Field>
         <Field label="Daily goal">
           <Chips items={[5, 10, 15, 20, 30]} value={profile.minutes} onPick={(v) => setProfile({ minutes: v })} suffix=" min" />
@@ -135,6 +152,16 @@ export default function Profile({ state, setProfile, setSettings, setParent, onR
         <span className="parent-entry__go">🔒 ›</span>
       </motion.button>
 
+      <motion.button className="card parent-entry" onClick={() => openInfo("about")} whileTap={{ scale: 0.98 }}>
+        <span className="parent-entry__icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="2" /><path d="M12 11v6M12 7.5v.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+        </span>
+        <span>
+          <b>About, help and privacy</b>
+          <small>How Champ works, answers to common questions, and what is stored</small>
+        </span>
+        <span className="parent-entry__go">›</span>
+      </motion.button>
       <p className="disclaimer">To restart Champ or erase progress, open the grown-ups area above.</p>
 
       {root && createPortal(
@@ -270,7 +297,7 @@ function ParentDashboard({ state, setParent, onReset, onClose }) {
         <Stat icon="🎯" label="First-try accuracy" value={s.retention == null ? "—" : `${s.retention}%`} />
         <Stat icon="❓" label="Questions asked" value={s.questions} />
         <Stat icon="✍️" label="Words written" value={s.words} />
-        <Stat icon="🔥" label="Streak" value={`${s.streak} days`} />
+        <Stat icon="🔥" label="Streak" value={`${s.streak} ${s.streak === 1 ? "day" : "days"}`} />
       </div>
 
       <section className="card">

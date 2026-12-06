@@ -1,6 +1,8 @@
 import { AnimatePresence, motion, useMotionValue, animate } from "framer-motion";
+import { openInfo } from "../lib/info.js";
+import { useBack } from "../lib/back.js";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Character from "../components/Character.jsx";
+import Character, { renderUrl } from "../components/Character.jsx";
 import { LogoMark } from "../components/Logo.jsx";
 import { Bubble, Button, Confetti, Flask, TopBar, Wheel, Stagger, popItem, bouncy, spring, useMouth } from "../components/ui.jsx";
 import { TEACHERS, TEACHER_LIST } from "../lib/teachers.js";
@@ -24,6 +26,7 @@ export default function Onboarding({ profile, setProfile, onDone }) {
   const next = () => (i === STEPS.length - 1 ? onDone({ start: true }) : go(1));
   const back = i > 0 ? () => go(-1) : undefined;
   const step = STEPS[i];
+  useBack(i > 0, () => go(-1));
   const t = TEACHERS[profile.teacher];
   const showBar = i >= 1;
 
@@ -121,11 +124,22 @@ function HeroArt({ teacher, mood = "happy", mouth = 0, k }) {
 
 function Welcome({ onNext, onSkip }) {
   const [k, setK] = useState(0);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
+    if (!ready) return;
     const id = setInterval(() => setK((x) => (x + 1) % TEACHER_LIST.length), 2600);
     return () => clearInterval(id);
-  }, []);
+  }, [ready]);
   const tt = TEACHER_LIST[k];
+  // Load every teacher's picture up front, so the rotating hero never shows a half-loaded image.
+  useEffect(() => {
+    let left = TEACHER_LIST.length;
+    TEACHER_LIST.forEach((x) => {
+      const img = new Image();
+      img.onload = img.onerror = () => --left <= 0 && setReady(true);
+      img.src = renderUrl(x.id, "wave");
+    });
+  }, []);
   return (
     <div className="welcome welcome--hero">
       <motion.div className="welcome__logo" initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ ...bouncy, delay: 0.05 }}>
@@ -146,6 +160,11 @@ function Welcome({ onNext, onSkip }) {
           Skip the intro
         </Button>
         <p className="disclaimer">Teachers are cartoon AI characters inspired by real people. They are not the real people.</p>
+        <p className="info-links">
+          <button onClick={() => openInfo("about")}>About</button>
+          <button onClick={() => openInfo("help")}>Help</button>
+          <button onClick={() => openInfo("privacy")}>Privacy</button>
+        </p>
       </Footer>
     </div>
   );
@@ -182,39 +201,69 @@ function NameStep({ profile, setProfile, onNext }) {
 }
 
 function TeacherStep({ profile, setProfile, onNext }) {
-  const idx = TEACHER_LIST.findIndex((x) => x.id === profile.teacher);
-  const x = useMotionValue(0);
-  const W = 262;
+  const idx = Math.max(0, TEACHER_LIST.findIndex((x) => x.id === profile.teacher));
+  const track = useRef(null);
+  const settle = useRef(0);
+  // Native snap-scrolling keeps the chosen card centred on every screen size.
+  const centre = (k, smooth = true) => {
+    const card = track.current?.children[k];
+    card?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", inline: "center", block: "nearest" });
+  };
   useEffect(() => {
-    animate(x, -idx * W, { type: "spring", stiffness: 300, damping: 30 });
-  }, [idx, x]);
+    centre(idx, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const onScroll = () => {
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => {
+      const el = track.current;
+      if (!el) return;
+      const mid = el.scrollLeft + el.clientWidth / 2;
+      let best = 0, dist = Infinity;
+      [...el.children].forEach((c, k) => {
+        const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
+        if (d < dist) { dist = d; best = k; }
+      });
+      if (TEACHER_LIST[best].id !== profile.teacher) {
+        speaker.cancel();
+        setProfile({ teacher: TEACHER_LIST[best].id });
+      }
+    }, 90);
+  };
   const select = (k) => {
-    const n = (k + TEACHER_LIST.length) % TEACHER_LIST.length;
+    const n = Math.max(0, Math.min(TEACHER_LIST.length - 1, k));
     speaker.cancel();
     setProfile({ teacher: TEACHER_LIST[n].id });
+    centre(n);
   };
   const t = TEACHERS[profile.teacher];
   return (
     <>
-      <Header title="Choose your teacher" sub="Swipe to meet them. You can switch any time." />
-      <div className="carousel">
-        <motion.div
-          className="carousel__track"
-          style={{ x }}
-          drag="x"
-          dragConstraints={{ left: -(TEACHER_LIST.length - 1) * W, right: 0 }}
-          dragElastic={0.15}
-          onDragEnd={(_, info) => {
-            const k = Math.round((-x.get() - info.velocity.x * 0.12) / W);
-            select(Math.max(0, Math.min(TEACHER_LIST.length - 1, k)));
-            if (k === idx) animate(x, -idx * W, { type: "spring", stiffness: 300, damping: 30 });
+      <Header title="Choose your teacher" sub="Your teacher answers your questions any time. In each lesson, a famous guest scientist tells the story of their idea." />
+      <div className="carousel-wrap">
+        <button className="carousel__arrow carousel__arrow--l" onClick={() => select(idx - 1)} disabled={idx === 0} aria-label="Previous teacher">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+        <div
+          className="carousel carousel--snap"
+          ref={track}
+          onScroll={onScroll}
+          tabIndex={0}
+          role="listbox"
+          aria-label="Teachers"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight") { e.preventDefault(); select(idx + 1); }
+            if (e.key === "ArrowLeft") { e.preventDefault(); select(idx - 1); }
           }}
         >
           {TEACHER_LIST.map((tt, k) => (
-            <motion.div
+            <motion.button
               key={tt.id}
-              className="tcard"
-              animate={{ scale: k === idx ? 1 : 0.86, opacity: k === idx ? 1 : 0.55, rotate: k === idx ? 0 : k < idx ? -4 : 4 }}
+              type="button"
+              role="option"
+              aria-selected={k === idx}
+              className={`tcard ${k === idx ? "tcard--on" : ""}`}
+              animate={{ scale: k === idx ? 1 : 0.9, opacity: k === idx ? 1 : 0.6 }}
               transition={spring}
               onClick={() => select(k)}
               style={{ "--c": tt.color, "--cs": tt.soft }}
@@ -225,13 +274,16 @@ function TeacherStep({ profile, setProfile, onNext }) {
               <h3>{tt.name}</h3>
               <span className="tcard__field">{tt.field}</span>
               <p>“{tt.tagline}”</p>
-            </motion.div>
+            </motion.button>
           ))}
-        </motion.div>
+        </div>
+        <button className="carousel__arrow carousel__arrow--r" onClick={() => select(idx + 1)} disabled={idx === TEACHER_LIST.length - 1} aria-label="Next teacher">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M9 5l7 7-7 7" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
       </div>
-      <div className="dots">
+      <div className="dots" aria-hidden="true">
         {TEACHER_LIST.map((tt, k) => (
-          <motion.span key={tt.id} animate={{ width: k === idx ? 22 : 8, background: k === idx ? t.color : "#D9CFC3" }} onClick={() => select(k)} />
+          <motion.span key={tt.id} animate={{ width: k === idx ? 22 : 8, background: k === idx ? "#ffffff" : "rgba(255,255,255,0.3)" }} onClick={() => select(k)} />
         ))}
       </div>
       <Footer>

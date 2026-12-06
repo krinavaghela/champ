@@ -5,6 +5,8 @@ import { motion } from "framer-motion";
 // `total` = lessons in the course. `fresh` = index of the part to celebrate.
 const INK = "#1E1A2B";
 const S = { stroke: INK, strokeWidth: 3, strokeLinejoin: "round", strokeLinecap: "round" };
+// Parts not built yet: a light dashed outline, visible on the dark theme (a dark outline vanished).
+const GHOST = { stroke: "rgba(214, 205, 255, 0.55)", strokeWidth: 2.6, strokeDasharray: "6 6", fill: "rgba(214, 205, 255, 0.06)" };
 
 export default function Tale({ parts = 0, total = 17, size = 160, fresh = -1 }) {
   // Map lesson count onto ten visual stages so every lesson visibly adds something.
@@ -14,7 +16,7 @@ export default function Tale({ parts = 0, total = 17, size = 160, fresh = -1 }) 
   const talking = stage >= 10;
   return (
     <svg viewBox="0 0 200 220" width={size} height={size * 1.1} className="tale" role="img" aria-label={`Tale the storytelling robot, ${parts} of ${total} parts built`}>
-      <ellipse cx="100" cy="212" rx="60" ry="6" fill="rgba(30,26,43,0.12)" />
+      <ellipse cx="100" cy="212" rx="60" ry="6" fill="rgba(0,0,0,0.25)" />
       {/* frame (always there: an empty shell waiting to be built) */}
       <g className="tale__bob">
         {show(6) && (
@@ -27,7 +29,7 @@ export default function Tale({ parts = 0, total = 17, size = 160, fresh = -1 }) 
             <circle cx="170" cy="172" r="8" fill="#FFB27A" {...S} />
           </motion.g>
         )}
-        <rect x="50" y="112" width="100" height="86" rx="22" fill={show(1) ? "#D7E3F1" : "none"} {...S} strokeDasharray={show(1) ? "0" : "6 6"} />
+        <rect x="50" y="112" width="100" height="86" rx="22" {...(show(1) ? { ...S, fill: "#D7E3F1" } : GHOST)} />
         {show(4) && (
           <motion.g {...pop(4)}>
             <rect x="66" y="128" width="68" height="40" rx="10" fill="#1E1A2B" />
@@ -41,8 +43,11 @@ export default function Tale({ parts = 0, total = 17, size = 160, fresh = -1 }) 
           </motion.g>
         )}
         {/* neck + head */}
-        <rect x="90" y="98" width="20" height="16" fill={show(1) ? "#B9C9DB" : "none"} {...S} strokeDasharray={show(1) ? "0" : "5 5"} />
-        <rect x="46" y="34" width="108" height="70" rx="26" fill={show(1) ? "#E6EEF7" : "none"} {...S} strokeDasharray={show(1) ? "0" : "6 6"} />
+        <rect x="90" y="98" width="20" height="16" {...(show(1) ? { ...S, fill: "#B9C9DB" } : GHOST)} />
+        <rect x="46" y="34" width="108" height="70" rx="26" {...(show(1) ? { ...S, fill: "#E6EEF7" } : GHOST)} />
+        {!show(1) && (
+          <text x="100" y="78" textAnchor="middle" fontSize="30" fontWeight="800" fill="rgba(214, 205, 255, 0.7)">?</text>
+        )}
         {show(2) && (
           <motion.g {...pop(2)}>
             <circle cx="78" cy="66" r="13" fill="#fff" {...S} />

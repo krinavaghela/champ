@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { useBack } from "../lib/back.js";
 import { useEffect, useState } from "react";
 import Character, { RENDERED, renderUrl } from "../components/Character.jsx";
 import Badge from "../components/Badge.jsx";
@@ -42,6 +43,7 @@ export default function Home(props) {
   const { profile, progress } = state;
   const t = getTeacher(profile.teacher);
   const [tab, setTab] = useState(shot("tab") || "home");
+  useBack(tab !== "home", () => setTab("home"));
 
   return (
     <div className="home" style={{ "--tc": t.color, "--ts": t.soft }}>
@@ -105,7 +107,7 @@ export default function Home(props) {
 
 /* ---------------------------------------------------------------- Home dashboard */
 
-function Dashboard({ state, setProfile, onLesson, onAsk, t, setTab }) {
+function Dashboard({ state, setProfile, onLesson, onAsk, notify, t, setTab }) {
   const [live, setLive] = useState(false);
   useEffect(() => {
     let on = true;
@@ -218,8 +220,8 @@ function Dashboard({ state, setProfile, onLesson, onAsk, t, setTab }) {
           <div className="hero-card__goal">
             <Flask level={level} colors={["#a993ff", "#7b5cff"]} size={58} />
             <span>
-              <b>{Math.round(progress.minutesToday)} / {profile.minutes} min</b>
-              <small>today's goal</small>
+              <b>{Math.round(progress.minutesToday)} of {profile.minutes} minutes</b>
+              <small>today's learning goal</small>
             </span>
           </div>
         </motion.section>
@@ -313,7 +315,7 @@ function Dashboard({ state, setProfile, onLesson, onAsk, t, setTab }) {
             const tt = getTeacher(l.teacher);
             const st = lessonState(progress, l);
             return (
-              <motion.button key={l.id} className="rec" style={{ "--c": tt.color, "--cs": tt.soft }} whileTap={{ scale: 0.96 }} onClick={() => onLesson(l.id)} disabled={!st.open}>
+              <motion.button key={l.id} className="rec" style={{ "--c": tt.color, "--cs": tt.soft }} whileTap={{ scale: 0.96 }} onClick={() => (st.open ? onLesson(l.id) : notify?.({ text: `Locked for now. Finish "${nextLesson(progress).title}" first.` }))} aria-disabled={!st.open}>
                 <span className="rec__face">
                   <Character teacher={tt.id} crop="head" size={54} />
                 </span>
@@ -425,7 +427,11 @@ function Explore({ state, setProfile, onLesson, onAsk, onSeen, notify, t }) {
                     <motion.button
                       key={l.id}
                       className={`node ${st.done ? "node--done" : ""} ${isNext ? "node--next" : ""} ${!st.open ? "node--locked" : ""}`}
-                      onClick={() => st.open && onLesson(l.id)}
+                      onClick={() =>
+                        st.open
+                          ? onLesson(l.id)
+                          : notify?.({ text: `Locked for now. Finish "${nextLesson(progress).title}" to keep unlocking lessons.` })
+                      }
                       whileTap={!st.open ? { x: [0, -6, 6, 0] } : { scale: 0.97 }}
                       aria-label={`${l.title}${st.done ? ", done" : !st.open ? ", locked" : ""}`}
                     >
@@ -462,11 +468,11 @@ function Explore({ state, setProfile, onLesson, onAsk, onSeen, notify, t }) {
             ["🎨", "Creativity & problem solving"],
             ["🧭", "Famous inventors"],
           ].map(([i, n]) => (
-            <div key={n} className="soon__item">
-              <span>{i}</span>
+            <button key={n} className="soon__item" onClick={() => notify?.({ text: `${n} isn't ready yet. Champ teaches AI first, so that course can be really good.` })}>
+              <span aria-hidden="true">{i}</span>
               <b>{n}</b>
               <small>Coming soon</small>
-            </div>
+            </button>
           ))}
           <p className="soon__note">Right now Champ teaches one course, AI, so it can be really good. More worlds are on the way.</p>
         </section>

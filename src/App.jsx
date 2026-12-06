@@ -1,4 +1,9 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { openInfo } from "./lib/info.js";
+import { LogoMark } from "./components/Logo.jsx";
+import { TEACHER_LIST } from "./lib/teachers.js";
+import { renderUrl } from "./components/Character.jsx";
+import { useBack } from "./lib/back.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import VoiceDock from "./components/VoiceDock.jsx";
 import { Button, Toast } from "./components/ui.jsx";
@@ -6,6 +11,7 @@ import Character from "./components/Character.jsx";
 import Onboarding from "./onboarding/Onboarding.jsx";
 import Home from "./screens/Home.jsx";
 import TutorSession from "./screens/TutorSession.jsx";
+import Info from "./screens/Info.jsx";
 import FogLesson from "./screens/FogLesson.jsx";
 import StoryLesson from "./screens/StoryLesson.jsx";
 import { BadgeModal } from "./screens/Badges.jsx";
@@ -19,7 +25,7 @@ import { shot } from "./lib/shot.js";
 
 export default function App() {
   const app = useAppState();
-  const { state, saveError, update, setProfile, setParent, addMinutes, recordQuestion, markHallSeen, reset, addJournal, completeLesson } = app;
+  const { state, saveError, update, setProfile, setParent, addMinutes, recordQuestion, markHallSeen, reset, removeJournal, completeLesson } = app;
   const [overlay, setOverlay] = useState(() =>
     shot("lesson") ? { type: "lesson", id: shot("lesson") } : shot("ask") ? { type: "ask" } : null
   ); // {type:"ask"|"lesson", ...}
@@ -28,6 +34,19 @@ export default function App() {
   const notify = useCallback((t) => setToast({ id: Date.now(), ...t }), []);
   const clearToast = useCallback(() => setToast(null), []);
   const explainCounted = useRef(false);
+  // Questions, predictions and explanations are kept in the Journal. Say so (once per visit), with Undo.
+  const journalNotice = useRef(false);
+  const addJournal = useCallback(
+    (entry) => {
+      const id = app.addJournal(entry);
+      if (!journalNotice.current) {
+        journalNotice.current = true;
+        notify({ text: "Saved to your Journal, so you can look back later.", undo: () => removeJournal(id), ms: 5000 });
+      }
+      return id;
+    },
+    [app.addJournal, removeJournal, notify]
+  );
   const { settings, parent, progress } = state;
 
   const finishOnboarding = () => update((s) => ({ ...s, onboarded: true, profile: { ...s.profile, name: s.profile.name || "Friend" } }));
@@ -65,6 +84,19 @@ export default function App() {
   };
 
   const openLesson = (id) => setOverlay({ type: "lesson", id });
+  // About / Help / Privacy, opened from anywhere with openInfo(section).
+  const [info, setInfo] = useState(null);
+  useEffect(() => {
+    const open = (e) => setInfo(e.detail || "about");
+    window.addEventListener("champ:info", open);
+    return () => window.removeEventListener("champ:info", open);
+  }, []);
+  useBack(!!info, () => setInfo(null));
+  // Back closes the open lesson or live session instead of leaving the app.
+  useBack(!!overlay, () => {
+    speaker.cancel();
+    setOverlay(null);
+  });
   const lesson = overlay?.type === "lesson" ? LESSONS.find((l) => l.id === overlay.id) : null;
   const lessonIdx = lesson ? LESSONS.indexOf(lesson) : -1;
   const doneCount = progress.lessonsDone.filter((id) => LESSONS.some((l) => l.id === id)).length;
@@ -102,6 +134,7 @@ export default function App() {
     // Honour the system "Reduce motion" setting, or force it from Profile → Accessibility.
     <MotionConfig reducedMotion={settings.reduceMotion ? "always" : "user"}>
       <div className="device-wrap">
+        <DeskPanel />
         <div className={`device ${settings.reduceMotion ? "calm" : ""}`} style={{ "--fs": fontScale, fontSize: `${fontScale * 16}px` }}>
           <AnimatePresence mode="wait">
             {!state.onboarded ? (
@@ -205,10 +238,42 @@ export default function App() {
 
           {/* Lessons and live sessions have their own Stop controls, so the floating dock steps aside there. */}
           <VoiceDock hidden={!!overlay || !state.onboarded} />
+          <AnimatePresence>{info && <Info key="info" section={info} onClose={() => setInfo(null)} />}</AnimatePresence>
           <Toast toast={toast} onDone={clearToast} />
         </div>
       </div>
     </MotionConfig>
+  );
+}
+
+// Wide screens: what Champ is, beside the app (hidden on phones).
+function DeskPanel() {
+  return (
+    <aside className="desk" aria-label="About Champ">
+      <div className="desk__brand">
+        <LogoMark size={40} />
+        <b>Champ</b>
+      </div>
+      <h1>Learn AI from history's greatest teachers</h1>
+      <p className="desk__lead">18 short story lessons for curious learners aged 10 to 16, taught by cartoon scientists who listen and never rush you.</p>
+      <ul className="desk__points">
+        <li><b>The teacher never gives the answer first.</b> You predict, try it, check, then explain it back in your own words.</li>
+        <li><b>Talk or type.</b> Ask your teacher anything, any time, and stop them whenever you like.</li>
+        <li><b>Private by design.</b> No accounts and no ads. Progress stays in this browser.</li>
+      </ul>
+      <div className="desk__faces" aria-hidden="true">
+        {TEACHER_LIST.map((tt) => (
+          <img key={tt.id} src={renderUrl(tt.id, "face")} alt="" />
+        ))}
+      </div>
+      <p className="desk__note">Teachers are cartoon AI characters inspired by real people, not the real people.</p>
+      <p className="desk__links">
+        <button onClick={() => openInfo("about")}>About</button>
+        <button onClick={() => openInfo("help")}>Help</button>
+        <button onClick={() => openInfo("privacy")}>Privacy</button>
+        <a href="https://github.com/krinavaghela/champ" target="_blank" rel="noreferrer">Code</a>
+      </p>
+    </aside>
   );
 }
 

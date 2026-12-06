@@ -1,5 +1,6 @@
 import { HAS_SERVER } from "./env.js";
 import { TEACHERS } from "./teachers.js";
+import { recordedUrl, recordingsReady } from "./recorded.js";
 
 // ---------- Speaking (text-to-speech with a mouth level for lip-sync) ----------
 
@@ -16,22 +17,42 @@ if (synth) {
 
 // Best browser voice for a teacher: their preferred names first, and the
 // natural-sounding "Premium"/"Enhanced"/"Neural" versions over robotic ones.
+// Which browser voices are men's and women's. Browsers don't say, so we go by the voice's name.
+const FEMALE_VOICE = /\b(female|woman|samantha|karen|moira|tessa|fiona|victoria|allison|ava|susan|zoe|kate|serena|veena|nicky|joelle|zira|hazel|heera|aria|jenny|sonia|libby|michelle|emma|natasha|clara|maisie|molly|leah|ana|neerja|catherine|isla|olivia|amy|joanna|salli|kimberly|ivy|kendra|nora|google us english)\b/i;
+const MALE_VOICE = /\b(male|man|daniel|alex|tom|aaron|arthur|oliver|rishi|gordon|lee|evan|nathan|david|mark|george|james|guy|ryan|christopher|eric|roger|steffan|thomas|andrew|brian|davis|william|liam|connor|mitchell|prabhat|matthew|joey|justin|kevin)\b/i;
+// Novelty and old "Eloquence" voices sound like robots: never use them for a teacher.
+const ROBOTIC = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|kathy|fred|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|bruce|agnes|vicki|victoria)\b/i;
+const genderOf = (v) => (/google uk english male/i.test(v.name) ? "m" : FEMALE_VOICE.test(v.name) ? "f" : MALE_VOICE.test(v.name) ? "m" : "");
+
+// Best browser voice for a teacher: the right gender first (always), then the most natural-sounding
+// (neural "Natural"/"Online" voices in Edge, "Premium"/"Enhanced" on Apple, Google voices in Chrome),
+// then the teacher's accent and favourite names.
 function pickVoice(teacherId) {
   if (!voices.length) loadVoices();
-  const prefs = TEACHERS[teacherId]?.voice?.prefer || [];
-  let best = null;
-  let bestScore = -1;
-  for (const v of voices) {
-    if (!v.lang?.toLowerCase().startsWith("en")) continue;
-    const pi = prefs.findIndex((n) => v.name.includes(n));
-    const score =
-      (pi >= 0 ? 20 - pi : 0) + (/premium|enhanced|natural|neural/i.test(v.name) ? 8 : 0) + (/google|microsoft/i.test(v.name) ? 2 : 0);
-    if (score > bestScore) {
-      best = v;
-      bestScore = score;
-    }
-  }
-  return best || voices[0] || null;
+  const cfg = TEACHERS[teacherId]?.voice || {};
+  const prefs = cfg.prefer || [];
+  const want = (speaker?.lang || "en").toLowerCase();
+  let english = voices.filter((v) => v.lang?.toLowerCase().startsWith(want) && !ROBOTIC.test(v.name));
+  if (!english.length) english = voices.filter((v) => v.lang?.toLowerCase().startsWith("en") && !ROBOTIC.test(v.name));
+  const sameGender = english.filter((v) => genderOf(v) === cfg.gender);
+  const pool = sameGender.length ? sameGender : english.filter((v) => !genderOf(v)).length ? english.filter((v) => !genderOf(v)) : english;
+  const scored = pool
+    .map((v) => {
+      const pi = prefs.findIndex((n) => new RegExp(`\\b${n}\\b`, "i").test(v.name));
+      const score =
+        (/natural|neural|online|premium|enhanced/i.test(v.name) ? 40 : 0) +
+        (/^google/i.test(v.name) ? 15 : 0) +
+        (cfg.lang && v.lang?.replace("_", "-").toLowerCase() === cfg.lang.toLowerCase() ? 10 : 0) +
+        (pi >= 0 ? 8 - Math.min(pi, 7) : 0) +
+        (v.localService === false ? 2 : 0);
+      return { v, score };
+    })
+    .sort((a, b) => b.score - a.score || a.v.name.localeCompare(b.v.name));
+  if (!scored.length) return null;
+  // Among the equally good voices, give different teachers different voices (stable per teacher).
+  const top = scored.filter((x) => x.score >= scored[0].score - 6);
+  const h = [...String(teacherId)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return top[h % top.length].v;
 }
 
 // Delivery tags like [curious] steer ElevenLabs; they are never shown or read out by the browser.
@@ -52,6 +73,7 @@ export class Speaker {
     this.queue = [];
     this.speaking = false;
     this.level = 0;
+    this.lang = "en"; // the teacher speaks in this language (set from the learner's profile)
     // Speech speed chosen in lesson settings (0.75 to 1.25).
     this.speed = (() => {
       try {
@@ -141,6 +163,12 @@ export class Speaker {
   }
   _fetchAudio(text, teacher) {
     if (this.muted) return null;
+    // A recorded human voice for this exact line wins over everything else.
+    const clean = stripTags(text.replace(/[*_#`>]/g, "").trim());
+    const rec = recordingsReady.then(() => recordedUrl(teacher, clean));
+    return rec.then((url) => url || this._fetchLive(text, teacher));
+  }
+  _fetchLive(text, teacher) {
     if (!this._abort) this._abort = new AbortController();
     const signal = this._abort.signal;
     return this._ready
@@ -248,7 +276,7 @@ export class Speaker {
       if (finished) return;
       finished = true;
       el.onended = el.onerror = null;
-      URL.revokeObjectURL(url);
+      if (url.startsWith("blob:")) URL.revokeObjectURL(url);
       this._urls.delete(url);
       done();
     };
@@ -277,6 +305,7 @@ export class Speaker {
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice(teacher);
     if (v) u.voice = v;
+    if (v?.lang) u.lang = v.lang;
     const cfg = TEACHERS[teacher]?.voice || {};
     u.pitch = cfg.pitch ?? 1;
     u.rate = (cfg.rate ?? 1) * (this.speed || 1);
@@ -374,3 +403,4 @@ export function createListener({ onInterim, onFinal, onState, silenceMs = 2400 }
     },
   };
 }
+export const __pickVoice = pickVoice; // for tests

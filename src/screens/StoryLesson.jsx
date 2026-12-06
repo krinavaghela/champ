@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { useBack } from "../lib/back.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Character from "../components/Character.jsx";
 import Tale from "../components/Tale.jsx";
@@ -14,6 +15,7 @@ import { shot } from "../lib/shot.js";
 // intro → story (with a "think first" prediction halfway) → knowledge check → explain it back → Tale gets a new part.
 export default function StoryLesson({ lesson, next, profile, setProfile, partsDone, total, onClose, onFinish, onNext, addJournal, recordQuestion }) {
   const t = getTeacher(lesson.teacher);
+  const mine = getTeacher(profile.teacher);
   const steps = useMemo(() => {
     const beats = lesson.beats || [];
     const mid = Math.max(1, Math.ceil(beats.length / 2));
@@ -33,6 +35,7 @@ export default function StoryLesson({ lesson, next, profile, setProfile, partsDo
   const [explainText, setExplainText] = useState("");
   const [tutor, setTutor] = useState(null);
   const [leave, setLeave] = useState(false);
+  useBack(!!tutor, () => setTutor(null));
   const finished = useRef(false);
   const step = steps[i];
   const { mouth, talking } = useMouth();
@@ -115,9 +118,17 @@ export default function StoryLesson({ lesson, next, profile, setProfile, partsDo
                   <Character teacher={t.id} size={170} mood={talking ? "talking" : "happy"} mouth={mouth} wave={!talking} />
                 </motion.div>
                 <div className="si__meta">
-                  <span>👩‍🏫 With {t.name}</span>
-                  <span>⏱ {lesson.mins} min</span>
+                  <span>Guest teacher: {t.name}</span>
+                  <span>{lesson.mins} min</span>
                 </div>
+                {mine && mine.id !== t.id && (
+                  <div className="si__host">
+                    <Character teacher={mine.id} crop="head" size={36} />
+                    <small>
+                      {mine.short}, your teacher, invited {t.short} to tell this story. Stuck? Tap the chat button at the top to ask {t.short}.
+                    </small>
+                  </div>
+                )}
                 <div className="si__tale">
                   <Tale parts={partsDone} total={total} size={56} />
                   <small>

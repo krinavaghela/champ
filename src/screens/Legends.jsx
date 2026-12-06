@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { useBack } from "../lib/back.js";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Character, { renderUrl } from "../components/Character.jsx";
@@ -14,6 +15,7 @@ const ACCENT = { einstein: "German", curie: "French", turing: "British", tesla: 
 export default function Legends({ profile, setProfile, onAsk, onSeen, notify, initialCat = "physics" }) {
   const [cat, setCat] = useState(shot("cat") || initialCat);
   const [open, setOpen] = useState(shot("open"));
+  useBack(!!open, () => setOpen(null));
   const root = useDeviceRoot();
   const c = CATEGORIES.find((x) => x.id === cat);
 

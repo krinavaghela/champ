@@ -42,10 +42,10 @@ function Progress({ state }) {
   const items = [
     { icon: "📚", label: "Lessons completed", value: `${s.done}/${s.total}`, pct: s.done / s.total },
     { icon: "🧠", label: "Concepts mastered", value: s.concepts.length, pct: Math.min(1, s.concepts.length / 40) },
-    { icon: "✍️", label: "Writing", value: `${s.words} words`, sub: `${s.entries} journal entries`, pct: Math.min(1, s.words / 500) },
-    { icon: "💡", label: "Independent thinking", value: `${s.predictions} predictions`, sub: `${s.explains} ideas explained back`, pct: Math.min(1, (s.predictions + s.explains) / 20) },
+    { icon: "✍️", label: "Writing", value: `${s.words} ${s.words === 1 ? "word" : "words"}`, sub: `${s.entries} journal ${s.entries === 1 ? "entry" : "entries"}`, pct: Math.min(1, s.words / 500) },
+    { icon: "💡", label: "Independent thinking", value: `${s.predictions} ${s.predictions === 1 ? "prediction" : "predictions"}`, sub: `${s.explains} ${s.explains === 1 ? "idea" : "ideas"} explained back`, pct: Math.min(1, (s.predictions + s.explains) / 20) },
     { icon: "🎯", label: "Knowledge retention", value: s.retention == null ? "—" : `${s.retention}%`, sub: "right on the first try", pct: (s.retention || 0) / 100 },
-    { icon: "🔥", label: "Consistency", value: `${s.streak}-day streak`, sub: `${s.daysLearned} days learned`, pct: Math.min(1, s.streak / 7) },
+    { icon: "🔥", label: "Consistency", value: `${s.streak}-day streak`, sub: `${s.daysLearned} ${s.daysLearned === 1 ? "day" : "days"} learned`, pct: Math.min(1, s.streak / 7) },
   ];
   return (
     <>

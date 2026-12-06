@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { useBack } from "../lib/back.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Character, { RENDERED, renderUrl } from "../components/Character.jsx";
 import { Bubble, bouncy, spring, useMouth } from "../components/ui.jsx";
@@ -8,6 +9,7 @@ import { MuteButton, useSpeaking } from "../components/VoiceDock.jsx";
 import { askTeacher, aiAvailable, aiReady } from "../lib/brain.js";
 import { MicIcon } from "./Home.jsx";
 import { FEEDBACK } from "../onboarding/Onboarding.jsx";
+import { LANG_CODE } from "./Profile.jsx";
 
 // Live, spoken session with the chosen teacher.
 // phase: "greeting" | "idle" | "listening" | "thinking" | "speaking"
@@ -35,6 +37,7 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
   const [micState, setMicState] = useState("idle");
   const [showLog, setShowLog] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  useBack(showSettings || showLog, () => (showSettings ? setShowSettings(false) : setShowLog(false)));
   const [plus, setPlus] = useState(false);
   const chatEnd = useRef(null);
   const listener = useRef(null);
@@ -154,6 +157,8 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
     aiReady().then((ok) => {
       if (!alive) return;
       setPractice(!ok);
+      // With the AI teacher on, replies come in the learner's language, so the voice follows it. Lessons stay English.
+      speaker.lang = ok ? LANG_CODE[profile.language] || "en" : "en";
       const line = ok ? base : `${base} Quick note: on this website I'm in practice mode, so my answers come from the lessons, not a live AI.`;
       setTimeout(() => {
         if (!alive) return;
@@ -163,6 +168,7 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
     });
     return () => {
       alive = false;
+      speaker.lang = "en";
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -374,7 +380,7 @@ export default function TutorSession({ profile, setProfile, teacherId, lesson, o
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onFocus={() => setTyping(true)}
-              placeholder={`Type to ${t.short}…`}
+              placeholder={`Message ${t.short}…`}
               aria-label={`Type a message to ${t.short}`}
               enterKeyHint="send"
             />

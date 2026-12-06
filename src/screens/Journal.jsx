@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { useBack } from "../lib/back.js";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Character from "../components/Character.jsx";
@@ -27,6 +28,7 @@ const TYPE = {
 export default function Journal({ state, addJournal, removeJournal, notify }) {
   const [filter, setFilter] = useState("all");
   const [editor, setEditor] = useState(shot("editor"));
+  useBack(!!editor, () => setEditor(null));
   const root = useDeviceRoot(); // "write" | "draw" | "hand"
   const entries = (state.journal || []).filter((e) =>
     filter === "all"

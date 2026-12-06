@@ -93,6 +93,44 @@ if (bq) { await page.type(".break .gate input", String(bq[1] * bq[2])); await pa
 await page.goto(URL, { waitUntil: "networkidle2" }); await wait(1200);
 if (await page.$(".break")) issue("unlocked time lost after reload"); else ok("unlocked time survives reload");
 
+// ---- Back button, locked lessons, journal notice, About pages
+await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("champ:v1")); s.parent.limitMin = 0; s.progress.lessonsDone = ["can-machines-think"]; localStorage.setItem("champ:v1", JSON.stringify(s)); });
+await page.goto(URL, { waitUntil: "networkidle2" }); await wait(1200); await closeModals();
+await tab("Explore");
+await page.goBack(); await wait(900);
+if (!(await page.$(".hero-card"))) issue("Back from Explore did not return to Home"); else ok("Back from a tab returns to Home");
+await page.evaluate(() => document.querySelector(".cta-main")?.click()); await wait(1500);
+await page.goBack(); await wait(1200);
+if (await page.$(".story")) issue("Back did not close the lesson"); else ok("Back closes a lesson");
+if (!(await page.$(".hero-card"))) issue("Back from a lesson left the app"); else ok("Back from a lesson stays in Champ");
+await tab("Explore");
+await page.evaluate(() => document.querySelector(".node--locked")?.click()); await wait(700);
+if (!/Locked for now/.test(await page.evaluate(() => document.querySelector(".toast")?.textContent || ""))) issue("tapping a locked lesson says nothing"); else ok("locked lesson explains itself");
+await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.includes("More subjects"))?.click()); await wait(600);
+await page.evaluate(() => document.querySelector(".soon__item")?.click()); await wait(600);
+if (!/isn't ready yet/.test(await page.evaluate(() => document.querySelector(".toast")?.textContent || ""))) issue("tapping a coming-soon card says nothing"); else ok("coming-soon card explains itself");
+await tab("Home");
+await click("Talk with Albert"); await wait(2500);
+await say(page, "why is the sky blue?");
+if (!/Saved to your Journal/.test(await page.evaluate(() => document.querySelector(".toast")?.textContent || ""))) issue("no notice when a question is saved to the Journal"); else ok("Journal save notice shows, with Undo");
+await click("Close", ".tutor");
+await page.evaluate(() => document.querySelector('[aria-label="Your profile and settings"]')?.click()); await wait(900);
+await click("About, help and privacy"); await wait(900);
+const info = await page.evaluate(() => document.querySelector(".info")?.innerText || "");
+if (!/About Champ/.test(info)) issue("About page did not open"); else ok("About page opens");
+await click("Privacy"); await wait(500);
+if (!/no accounts, no ads/i.test(await page.evaluate(() => document.querySelector(".info")?.innerText || ""))) issue("Privacy tab missing"); else ok("Privacy page opens");
+await page.goBack(); await wait(800);
+if (await page.$(".info")) issue("Back did not close the About page"); else ok("Back closes the About page");
+
+// ---- Onboarding: carousel keeps the chosen teacher centred; Back goes to the previous step
+await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("champ:v1")); s.onboarded = false; localStorage.setItem("champ:v1", JSON.stringify(s)); });
+await page.goto(URL + "?step=teacher", { waitUntil: "networkidle2" }); await wait(1200);
+for (let k = 0; k < 3; k++) { await page.evaluate(() => document.querySelector('[aria-label="Next teacher"]')?.click()); await wait(700); }
+const off = await page.evaluate(() => { const c = document.querySelector(".tcard--on").getBoundingClientRect(); const d = document.querySelector(".device").getBoundingClientRect(); return Math.round(c.left + c.width / 2 - (d.left + d.width / 2)); });
+if (Math.abs(off) > 8) issue(`chosen teacher card is ${off}px off centre`); else ok("chosen teacher card stays centred");
+if ((await state()).profile.teacher !== "tesla") issue(`arrows chose ${(await state()).profile.teacher}, expected tesla`); else ok("arrows choose teachers");
+
 // ---- Teacher pictures: no visible box (edges fully transparent)
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("champ:v1")); s.onboarded = false; localStorage.setItem("champ:v1", JSON.stringify(s)); });
 await page.goto(URL + "?step=name", { waitUntil: "networkidle2" }); await wait(1500); await shot("name-screen");

@@ -30,6 +30,13 @@ const stem = (w) => w.replace(/(ing|ed|es|s)$/, "");
 const QWORDS = new Set("what whats how why explain tell define mean means meaning simple simply words please does work works about".split(" "));
 // Everyday names for ideas, checked first.
 const ALIAS = [
+  [/\b(what('s| is| are)|define|meaning of)\b.*\btokens?\b|^\W*tokens?\W*$/i, "chopping-words", "A token is a small piece of text: a whole word, part of a word, or a punctuation mark. AI models read and write text as tokens, not letter by letter."],
+  [/\b(what('s| is| are)|define)\b.*\bembeddings?\b/i, "meaning-map", "An embedding is a list of numbers that stands for a word's meaning. Words with similar meanings get similar numbers, so they sit close together on a map of meaning."],
+  [/\b(what('s| is| are)|define)\b.*\b(weights?|parameters?)\b/i, "tiny-voter", "A weight is a number that says how much one input matters. Learning means slowly adjusting the weights until the answers come out right."],
+  [/\b(what('s| is| are)|define)\b.*\battention\b/i, "who-to-listen-to", "Attention lets each word look back at the other words and decide which ones matter most for understanding it, like knowing who to listen to in a busy room."],
+  [/\b(what('s| is| are)|define)\b.*\b(loss|error)\b/i, "fog", "The loss is a score for how wrong the model is. Training tries to make the loss as small as possible."],
+  [/\b(what('s| is| are)|define|explain)\b.*\btransformers?\b/i, "the-transformer", "A transformer is the design inside most modern AI chatbots. It turns text into tokens, lets every token pay attention to the others, and uses that to guess the next token, again and again."],
+  [/\b(what('s| is| are)|define)\b.*\btraining\b/i, "practice-makes-perfect", "Training means showing a model lots of examples and nudging its numbers each time it gets one wrong, until its mistakes get small."],
   [/\bneural net(work)?s?\b|\bneurons?\b|\bdeep learning\b/i, "many-voters"],
   [/\b(what is|what's|whats) (ai|artificial intelligence)\b|^\W*(ai|artificial intelligence)\W*$/i, "can-machines-think", "AI means machines doing things that seem to need intelligence, like understanding words, recognising pictures or learning from examples. Today most AI learns patterns from lots of examples instead of following hand-written rules."],
   [/\bmachine learning\b/i, "rules-or-learning"],
@@ -73,6 +80,15 @@ export function practiceReply({ messages, lesson }) {
       : topic
         ? `[warmly] That's completely fine, not knowing is where every discovery starts. Let's make it smaller: what is one thing you noticed in the story about ${T}?`
         : `[warmly] That's completely fine, not knowing is where every discovery starts. What's one thing you're curious about? Even a tiny question is a great start.`;
+  }
+
+  // A direct question about an idea ("What is a token?") is answered first, wherever the learner asks it.
+  if (isQuestion(said)) {
+    const l = lessonFor(said);
+    if (keyOf(l)) {
+      const back = hint ? "Now, want to try the question again?" : key ? "Can you put that in your own words?" : "Which part would you like to dig into?";
+      return `[warmly] Good question! Here's the simple version: ${firstSentences(keyOf(l))} ${back}`;
+    }
   }
 
   // Explaining back, or the daily challenge: compare the learner's words with the answer key.

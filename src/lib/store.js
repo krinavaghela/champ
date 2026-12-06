@@ -89,13 +89,23 @@ const weekOf = () => {
   return dayKey(d);
 };
 
+// A "learning day" (finishing a lesson, or reaching the daily goal) keeps the streak going, once per day,
+// and ticks today on the week strip.
+function learnedToday(p) {
+  if (p.lastStreakDay === today()) return p;
+  const week = [...p.week];
+  week[(new Date().getDay() + 6) % 7] = true;
+  return { ...p, streak: p.lastStreakDay === yesterday() ? p.streak + 1 : 1, lastStreakDay: today(), week };
+}
+
 // New day: reset today's minutes. Missed a whole day: the streak starts again. New week: clear the week strip.
 function rollover(s) {
   const p = s.progress;
   const t = today();
   let next = p;
   if (p.day !== t) next = { ...next, day: t, minutesToday: 0 };
-  if (p.streak > 0 && p.lastGoalDay && p.lastGoalDay !== t && p.lastGoalDay !== yesterday()) next = { ...next, streak: 0 };
+  const last = p.lastStreakDay || p.lastGoalDay;
+  if (p.streak > 0 && last && last !== t && last !== yesterday()) next = { ...next, streak: 0 };
   if (p.weekOf !== weekOf()) next = { ...next, weekOf: weekOf(), week: [false, false, false, false, false, false, false] };
   return next === p ? s : { ...s, progress: next };
 }
@@ -139,18 +149,14 @@ export function useAppState() {
         const after = before + mins;
         // The daily goal counts once per day, even if the goal is changed afterwards.
         const hitGoal = p.lastGoalDay !== today() && before < s.profile.minutes && after >= s.profile.minutes;
-        const week = [...p.week];
-        const dow = (new Date().getDay() + 6) % 7;
-        if (hitGoal) week[dow] = true;
+        const base = hitGoal ? learnedToday(p) : p;
         return {
           ...s,
           progress: {
-            ...p,
+            ...base,
             minutesToday: after,
             xp: p.xp + xp,
-            streak: hitGoal ? (p.lastGoalDay === yesterday() ? p.streak + 1 : 1) : p.streak,
             lastGoalDay: hitGoal ? today() : p.lastGoalDay,
-            week,
             log: { ...p.log, [today()]: (p.log?.[today()] || 0) + mins },
           },
           stats: { ...s.stats, minutesTotal: s.stats.minutesTotal + mins, goalsHit: s.stats.goalsHit + (hitGoal ? 1 : 0) },
@@ -185,10 +191,12 @@ export function useAppState() {
   );
   const reset = useCallback(() => setState(DEFAULT_STATE), []);
 
-  const addJournal = useCallback(
-    (entry) => setState((s) => ({ ...s, journal: [{ id: Date.now() + Math.random().toString(36).slice(2, 6), date: new Date().toISOString(), ...entry }, ...s.journal].slice(0, 300) })),
-    []
-  );
+  // Returns the new entry's id, so the caller can offer Undo.
+  const addJournal = useCallback((entry) => {
+    const id = Date.now() + Math.random().toString(36).slice(2, 6);
+    setState((s) => ({ ...s, journal: [{ id, date: new Date().toISOString(), ...entry }, ...s.journal].slice(0, 300) }));
+    return id;
+  }, []);
   const removeJournal = useCallback((id) => setState((s) => ({ ...s, journal: s.journal.filter((e) => e.id !== id) })), []);
   const setSettings = useCallback((patch) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })), []);
   const setParent = useCallback((patch) => setState((s) => ({ ...s, parent: { ...s.parent, ...patch } })), []);
@@ -203,7 +211,7 @@ export function useAppState() {
         return {
           ...s,
           progress: {
-            ...p,
+            ...learnedToday(p),
             lessonsDone: p.lessonsDone.includes(id) ? p.lessonsDone : [...p.lessonsDone, id],
             lessonsByDay: { ...p.lessonsByDay, [d]: (p.lessonsByDay?.[d] || 0) + 1 },
             quiz: { right: p.quiz.right + right, total: p.quiz.total + total, missed: [...missed, ...p.quiz.missed].slice(0, 30) },

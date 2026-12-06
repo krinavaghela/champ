@@ -15,9 +15,6 @@ function shade(hex, amt) {
   return "#" + out.map((c) => c.toString(16).padStart(2, "0")).join("");
 }
 
-const MALE = ["Daniel", "Google UK English Male", "Alex", "Fred", "Arthur", "Oliver"];
-const FEMALE = ["Samantha", "Karen", "Moira", "Google UK English Female", "Amelie", "Serena"];
-
 function build(p) {
   const cat = categoriesOf(p.id)[0];
   return {
@@ -28,19 +25,26 @@ function build(p) {
     deep: shade(p.color, -0.22),
     soft: mix(p.color, "#1A1140", 0.74),
     liquid: [shade(p.color, 0.35), p.color],
+    // Browser voice settings. Pitch stays close to 1: pushing it far is what makes voices sound robotic.
     voice: {
-      pitch: p.gender === "f" ? 1.08 : p.look.age >= 2 ? 0.86 : 0.96,
-      rate: 0.97,
-      prefer: p.gender === "f" ? FEMALE : MALE,
+      gender: p.gender === "f" ? "f" : "m",
+      lang: "en-US",
+      pitch: p.gender === "f" ? 1.02 : p.look.age >= 2 ? 0.95 : 1.0,
+      rate: 0.98,
+      prefer: [],
     },
   };
 }
 
 export const TEACHERS = Object.fromEntries(Object.values(PEOPLE).map((p) => [p.id, build(p)]));
 // Hand-tuned voices for the featured four.
-TEACHERS.einstein.voice = { pitch: 0.85, rate: 0.95, prefer: ["Daniel", "Google UK English Male", "Alex", "Fred"] };
-TEACHERS.turing.voice = { pitch: 1.0, rate: 1.0, prefer: ["Daniel", "Google UK English Male", "Oliver", "Arthur"] };
-TEACHERS.tesla.voice = { pitch: 0.95, rate: 1.02, prefer: ["Alex", "Google US English", "Tom", "Aaron"] };
+// Hand-tuned for the six main teachers: every one of them gets a voice of their own gender.
+TEACHERS.einstein.voice = { gender: "m", lang: "en-GB", pitch: 0.95, rate: 0.95, prefer: ["Ryan", "Thomas", "Daniel", "Google UK English Male"] };
+TEACHERS.turing.voice = { gender: "m", lang: "en-GB", pitch: 1.0, rate: 1.0, prefer: ["Oliver", "Arthur", "Ryan", "Daniel", "Google UK English Male"] };
+TEACHERS.tesla.voice = { gender: "m", lang: "en-US", pitch: 0.97, rate: 0.98, prefer: ["Guy", "Christopher", "Andrew", "Eric", "Aaron", "Tom", "Alex"] };
+TEACHERS.davinci.voice = { gender: "m", lang: "en-GB", pitch: 0.94, rate: 0.95, prefer: ["Thomas", "Ryan", "Arthur", "Daniel", "Google UK English Male"] };
+TEACHERS.jobs.voice = { gender: "m", lang: "en-US", pitch: 1.0, rate: 1.0, prefer: ["Andrew", "Brian", "Davis", "Christopher", "Evan", "Aaron", "Alex"] };
+TEACHERS.curie.voice = { gender: "f", lang: "en-GB", pitch: 1.02, rate: 0.96, prefer: ["Sonia", "Libby", "Serena", "Kate", "Google UK English Female", "Moira"] };
 
 export const TEACHER_LIST = FEATURED.map((id) => TEACHERS[id]);
 export const getTeacher = (id) => TEACHERS[id] || TEACHERS.einstein;
